@@ -24,14 +24,14 @@ import { IconComponent } from '../icon/icon.component';
         @for (item of navItems; track item.id) {
           <button
             (click)="selectPage(item.id)"
-            [class]="'w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 ' + 
+            [class]="'w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-300 text-left text-sm leading-snug ' + 
               (activePage === item.id 
                 ? 'bg-gradient-to-r from-neon-cyan/10 to-neon-violet/10 border-l-4 border-neon-cyan text-neon-cyan font-medium' 
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/30')"
           >
             <app-icon 
               [name]="item.icon" 
-              [className]="'w-5 h-5 ' + (activePage === item.id ? 'text-neon-cyan' : 'text-slate-500')"
+              [className]="'w-5 h-5 shrink-0 ' + (activePage === item.id ? 'text-neon-cyan' : 'text-slate-500')"
             ></app-icon>
             <span>{{ item.name }}</span>
           </button>
@@ -82,6 +82,7 @@ export class SidebarComponent {
       { id: 'roadmap', name: 'AI Roadmap', icon: 'map' },
       { id: 'tools', name: 'Tools Directory', icon: 'grid' },
       { id: 'news', name: 'AI News Feed', icon: 'newspaper' },
+      { id: 'cyber-intelligence', name: 'Cyber Attack Intelligence', icon: 'shield-alert' },
       { id: 'google-ai', name: 'Google AI Hub', icon: 'sparkles' },
       { id: 'social', name: 'AI Social Studio', icon: 'share-2' },
       { id: 'modules', name: 'Learning Modules', icon: 'book-open' },

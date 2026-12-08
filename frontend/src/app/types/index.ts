@@ -124,3 +124,51 @@ export interface NewsArticle {
   duplicateHash?: string;
   alternativeReferences?: string;
 }
+
+export type CyberSeverity = 'Critical' | 'High' | 'Medium' | 'Low' | 'Informational';
+
+export type CyberThreatStatus =
+  | 'CONFIRMED_INCIDENT'
+  | 'CONFIRMED_ADVISORY'
+  | 'EMERGING_THREAT'
+  | 'THEORETICAL_RISK';
+
+export interface CyberIncident {
+  id: number;
+  headline: string;
+  summary: string;
+  publishedAt: string;
+  source: string;
+  sourceUrl: string;
+  threatCategory: string;
+  affectedOrganization?: string;
+  affectedIndustry?: string;
+  affectedTechnology?: string;
+  severity: CyberSeverity;
+  aiRelated: boolean;
+  aiAttackType?: string;
+  threatStatus: CyberThreatStatus;
+  cveIds?: string;
+  cvssScore?: number;
+  attackType?: string;
+  attackVector?: string;
+  affectedSystems?: string;
+  iocs?: string;
+  mitreTechniques?: string;
+  defensiveActions?: string;
+  attributionStatus?: string;
+  tags?: string;
+  createdAt?: string;
+}
+
+export interface AiThreatLandscapeItem {
+  id: string;
+  topic: string;
+  status: 'CONFIRMED_INCIDENT' | 'EMERGING_THREAT' | 'THEORETICAL_RISK';
+  severity: CyberSeverity;
+  howAiChanges: string;
+  evidenceSource: string;
+  targetSystems: string;
+  mitreRef: string;
+  defensiveActions: string[];
+}

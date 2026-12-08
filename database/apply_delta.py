@@ -74,9 +74,10 @@ def main():
         run_sql_file(cursor, conn, "d:/Antigravity_Workspace/AI_Learning_APP/database/news_delta.sql")
         run_sql_file(cursor, conn, "d:/Antigravity_Workspace/AI_Learning_APP/database/social_delta.sql")
         run_sql_file(cursor, conn, "d:/Antigravity_Workspace/AI_Learning_APP/database/google_ai_delta.sql")
+        run_sql_file(cursor, conn, "d:/Antigravity_Workspace/AI_Learning_APP/database/cyber_delta.sql")
         cursor.close()
         conn.close()
-        print("Delta migrations (news, social, & google_ai) completed successfully!")
+        print("Delta migrations (news, social, google_ai, & cyber) completed successfully!")
     except mysql.connector.Error as err:
         print(f"Failed to connect to MySQL: {err}")
         sys.exit(1)

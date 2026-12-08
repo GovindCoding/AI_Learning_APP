@@ -13,6 +13,7 @@ import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { RoadmapPageComponent } from './pages/roadmap/roadmap.component';
 import { ToolsDirectoryComponent } from './pages/tools-directory/tools-directory.component';
 import { NewsFeedComponent } from './pages/news-feed/news-feed.component';
+import { CyberAttackIntelligenceComponent } from './pages/cyber-intelligence/cyber-intelligence.component';
 import { GoogleAiHubComponent } from './pages/google-ai-hub/google-ai-hub.component';
 import { SocialStudioComponent } from './pages/social-studio/social-studio.component';
 import { LearningModulesComponent } from './pages/learning-modules/learning-modules.component';
@@ -35,6 +36,7 @@ import { OnboardingComponent } from './pages/onboarding/onboarding.component';
     RoadmapPageComponent,
     ToolsDirectoryComponent,
     NewsFeedComponent,
+    CyberAttackIntelligenceComponent,
     GoogleAiHubComponent,
     SocialStudioComponent,
     LearningModulesComponent,
@@ -62,6 +64,8 @@ export class App implements OnInit {
           localStorage.setItem('google_ai_active_tab', rawPath === 'ai/google' ? 'google' : rawPath === 'ai/gemini' ? 'gemini' : 'deepmind');
         } else if (rawPath === 'news' || rawPath === 'ai-news') {
           this.activePage = 'news';
+        } else if (rawPath === 'cyber-intelligence' || rawPath === 'cyber') {
+          this.activePage = 'cyber-intelligence';
         } else if (rawPath === 'roadmap') {
           this.activePage = 'roadmap';
         } else if (rawPath === 'tools') {
@@ -104,6 +108,7 @@ export class App implements OnInit {
       case 'roadmap': return 'AI Curriculum Pathway';
       case 'tools': return 'Centralized AI Tools';
       case 'news': return 'AI Aggregated News Feed';
+      case 'cyber-intelligence': return 'Cyber Attack Intelligence';
       case 'google-ai': return 'Google AI Ecosystem Hub';
       case 'social': return 'AI Social Creator Studio';
       case 'modules': return 'Quizzes & Study materials';

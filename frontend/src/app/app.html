@@ -33,6 +33,9 @@
           @case ('news') {
             <app-news-feed (setActivePage)="onPageChange($event)"></app-news-feed>
           }
+          @case ('cyber-intelligence') {
+            <app-cyber-attack-intelligence></app-cyber-attack-intelligence>
+          }
           @case ('google-ai') {
             <app-google-ai-hub (setActivePage)="onPageChange($event)"></app-google-ai-hub>
           }
