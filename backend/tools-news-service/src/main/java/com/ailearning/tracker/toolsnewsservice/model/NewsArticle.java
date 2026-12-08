@@ -16,7 +16,7 @@ public class NewsArticle {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(columnDefinition = "TEXT", nullable = false)
     private String title;
 
     @Column(columnDefinition = "TEXT", nullable = false)
@@ -34,7 +34,7 @@ public class NewsArticle {
     @Column(name = "published_date", nullable = false)
     private LocalDateTime publishedDate;
 
-    @Column(name = "article_link", nullable = false)
+    @Column(name = "article_link", columnDefinition = "TEXT", nullable = false)
     private String articleLink;
 
     private String tags;
@@ -61,10 +61,10 @@ public class NewsArticle {
     @Column(name = "trending_score")
     private Double trendingScore = 0.0;
 
-    @Column(name = "thumbnail_image")
+    @Column(name = "thumbnail_image", columnDefinition = "TEXT")
     private String thumbnailImage;
 
-    @Column(name = "article_image")
+    @Column(name = "article_image", columnDefinition = "TEXT")
     private String articleImage;
 
     private String language = "en";
