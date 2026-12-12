@@ -13,9 +13,18 @@ import org.springframework.web.client.RestTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 public class CyberIntelligenceService {
@@ -38,10 +47,52 @@ public class CyberIntelligenceService {
         try {
             if (cyberIncidentRepository.count() == 0) {
                 seedVerifiedBaselineIntelligence();
+            } else {
+                // Normalize any previously seeded KEV rows (synthetic 12:00:00) or 2-digit RSS years (0026 -> 2026)
+                List<CyberIncident> existing = cyberIncidentRepository.findAll();
+                List<CyberIncident> toUpdate = new ArrayList<>();
+                List<CyberIncident> toDelete = new ArrayList<>();
+                for (CyberIncident inc : existing) {
+                    if (inc.getPublishedAt() == null) continue;
+                    boolean changed = false;
+                    LocalDateTime dt = inc.getPublishedAt();
+                    if (dt.getYear() < 100) {
+                        dt = dt.withYear(dt.getYear() + 2000);
+                        changed = true;
+                    }
+                    if (dt.getYear() < 2020 && inc.getTags() != null && inc.getTags().contains("nist-nvd")) {
+                        toDelete.add(inc);
+                        continue;
+                    }
+                    if (dt.getHour() == 12
+                            && dt.getMinute() == 0
+                            && dt.getSecond() == 0
+                            && inc.getTags() != null
+                            && inc.getTags().contains("cisa-kev")) {
+                        dt = dt.toLocalDate().atStartOfDay();
+                        changed = true;
+                    }
+                    if (changed) {
+                        inc.setPublishedAt(dt);
+                        toUpdate.add(inc);
+                    }
+                }
+                if (!toDelete.isEmpty()) {
+                    cyberIncidentRepository.deleteAll(toDelete);
+                }
+                if (!toUpdate.isEmpty()) {
+                    cyberIncidentRepository.saveAll(toUpdate);
+                }
             }
+            syncTrustedFeeds();
         } catch (Exception e) {
             System.err.println("CyberIntelligenceService startup seed skipped: " + e.getMessage());
         }
+    }
+
+    @Scheduled(fixedRate = 900000)
+    public void scheduledSyncTrustedFeeds() {
+        syncTrustedFeeds();
     }
 
     public int syncTrustedFeeds() {
@@ -76,7 +127,8 @@ public class CyberIntelligenceService {
 
                         LocalDateTime publishedAt = LocalDateTime.now();
                         try {
-                            publishedAt = LocalDate.parse(dateAdded).atStartOfDay().plusHours(12);
+                            // CISA KEV provides dateAdded (date-only); store start-of-day without inventing a 12:00 clock time
+                            publishedAt = LocalDate.parse(dateAdded).atStartOfDay();
                         } catch (Exception ignored) {}
 
                         boolean isRansomware = "Known".equalsIgnoreCase(ransomwareUse);
@@ -115,12 +167,243 @@ public class CyberIntelligenceService {
             System.err.println("CISA KEV sync skipped or offline: " + e.getMessage());
         }
 
-        // 2. Ensure curated baseline entries remain available
+        // 2. Live CISA Cybersecurity Advisories RSS (real publication dates & times)
+        try {
+            String cisaRss = restTemplate.getForObject("https://www.cisa.gov/cybersecurity-advisories/all.xml", String.class);
+            if (cisaRss != null) {
+                ingested += parseRssFeedItems(cisaRss, "CISA", 8);
+            }
+        } catch (Exception e) {
+            System.err.println("CISA Advisories RSS sync skipped or offline: " + e.getMessage());
+        }
+
+        // 3. Live MIT News Cybersecurity RSS (real publication dates & times)
+        try {
+            String mitRss = restTemplate.getForObject("https://news.mit.edu/rss/topic/cyber-security", String.class);
+            if (mitRss != null) {
+                ingested += parseRssFeedItems(mitRss, "MIT", 6);
+            }
+        } catch (Exception e) {
+            System.err.println("MIT Cybersecurity RSS sync skipped or offline: " + e.getMessage());
+        }
+
+        // 4. Live NIST NVD API 2.0 Recent CVEs (last 30 days, real ISO published timestamps)
+        try {
+            DateTimeFormatter nvdFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+            OffsetDateTime nowUtc = OffsetDateTime.now(ZoneOffset.UTC);
+            String pubStart = nowUtc.minusDays(30).format(nvdFmt);
+            String pubEnd = nowUtc.format(nvdFmt);
+            String nvdUrl = "https://services.nvd.nist.gov/rest/json/cves/2.0?pubStartDate=" + pubStart + "&pubEndDate=" + pubEnd + "&resultsPerPage=15";
+            String nvdResp = restTemplate.getForObject(nvdUrl, String.class);
+            if (nvdResp != null) {
+                JsonNode root = objectMapper.readTree(nvdResp);
+                JsonNode vulns = root.path("vulnerabilities");
+                if (vulns.isArray()) {
+                    List<JsonNode> recentVulns = new ArrayList<>();
+                    vulns.forEach(recentVulns::add);
+                    recentVulns.sort((a, b) -> b.path("cve").path("published").asText("").compareTo(a.path("cve").path("published").asText("")));
+                    int limit = Math.min(8, recentVulns.size());
+                    for (int i = 0; i < limit; i++) {
+                        JsonNode wrapper = recentVulns.get(i);
+                        JsonNode cve = wrapper.path("cve");
+                        String cveId = cve.path("id").asText("").trim();
+                        if (cveId.isEmpty()) continue;
+
+                        String publishedStr = cve.path("published").asText("");
+                        LocalDateTime publishedAt = parseIsoToLocalDateTime(publishedStr);
+
+                        String desc = "";
+                        for (JsonNode d : cve.path("descriptions")) {
+                            if ("en".equalsIgnoreCase(d.path("lang").asText())) {
+                                desc = d.path("value").asText("").trim();
+                                break;
+                            }
+                        }
+                        if (desc.isEmpty()) continue;
+
+                        Double cvssScore = null;
+                        String severity = "Medium";
+                        JsonNode metricsV31 = cve.path("metrics").path("cvssMetricV31");
+                        if (metricsV31.isArray() && metricsV31.size() > 0) {
+                            JsonNode cvssData = metricsV31.get(0).path("cvssData");
+                            if (cvssData.has("baseScore")) {
+                                cvssScore = cvssData.path("baseScore").asDouble();
+                                severity = mapCvssToSeverity(cvssScore);
+                            }
+                        }
+
+                        boolean isAi = containsAiSecurityKeywords(cveId + " " + desc);
+                        CyberIncident incident = CyberIncident.builder()
+                                .headline(cveId + ": " + (desc.length() > 110 ? desc.substring(0, 107) + "..." : desc))
+                                .summary(desc.length() > 360 ? desc.substring(0, 357) + "..." : desc)
+                                .publishedAt(publishedAt)
+                                .source("NIST")
+                                .sourceUrl("https://nvd.nist.gov/vuln/detail/" + cveId)
+                                .threatCategory(isAi ? "AI-Powered Cyberattacks" : "Critical Security Advisories")
+                                .affectedOrganization("Organizations using affected software components")
+                                .affectedIndustry("Cross-Sector / Enterprise & Cloud")
+                                .affectedTechnology("See NIST NVD CPE Configurations")
+                                .severity(severity)
+                                .aiRelated(isAi)
+                                .aiAttackType(isAi ? "AI/ML Software Vulnerability" : null)
+                                .threatStatus("CONFIRMED_ADVISORY")
+                                .cveIds(cveId)
+                                .cvssScore(cvssScore)
+                                .attackType("Vulnerability Advisory (NIST NVD)")
+                                .attackVector("See CVSS Vector in NIST NVD")
+                                .affectedSystems("Affected versions listed in NIST NVD entry " + cveId)
+                                .mitreTechniques("T1190 - Exploit Public-Facing Application")
+                                .defensiveActions("Review NIST NVD entry " + cveId + " and apply vendor-recommended patches.")
+                                .attributionStatus("Confirmed Vulnerability Record (NIST National Vulnerability Database)")
+                                .tags("nist-nvd," + cveId.toLowerCase() + (isAi ? ",ai-security" : ",cve"))
+                                .build();
+
+                        if (saveIfNotDuplicate(incident)) {
+                            ingested++;
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("NIST NVD sync skipped or offline: " + e.getMessage());
+        }
+
+        // 5. Ensure curated baseline entries remain available
         if (cyberIncidentRepository.count() == 0) {
             ingested += seedVerifiedBaselineIntelligence();
         }
 
         return ingested;
+    }
+
+    private int parseRssFeedItems(String xml, String sourceName, int maxItems) {
+        int count = 0;
+        Pattern itemPattern = Pattern.compile("<item>(.*?)</item>", Pattern.DOTALL);
+        Pattern titlePattern = Pattern.compile("<title>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</title>", Pattern.DOTALL);
+        Pattern linkPattern = Pattern.compile("<link>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</link>", Pattern.DOTALL);
+        Pattern descPattern = Pattern.compile("<description>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</description>", Pattern.DOTALL);
+        Pattern pubDatePattern = Pattern.compile("<pubDate>(.*?)</pubDate>", Pattern.DOTALL);
+
+        Matcher itemMatcher = itemPattern.matcher(xml);
+        int processed = 0;
+        while (itemMatcher.find() && processed < maxItems) {
+            processed++;
+            String block = itemMatcher.group(1);
+            String title = cleanXmlText(extractGroup(titlePattern, block));
+            String link = cleanXmlText(extractGroup(linkPattern, block));
+            String desc = cleanXmlText(extractGroup(descPattern, block));
+            String pubDate = cleanXmlText(extractGroup(pubDatePattern, block));
+
+            if (title.isEmpty() || link.isEmpty()) continue;
+
+            LocalDateTime publishedAt = parseRfc1123ToLocalDateTime(pubDate);
+            String combined = (title + " " + desc).toLowerCase();
+            boolean isAi = containsAiSecurityKeywords(combined);
+            String category = inferCategory(combined, isAi, sourceName);
+            String severity = inferSeverity(combined, sourceName);
+
+            CyberIncident incident = CyberIncident.builder()
+                    .headline(title)
+                    .summary(desc.isEmpty() ? title : (desc.length() > 360 ? desc.substring(0, 357) + "..." : desc))
+                    .publishedAt(publishedAt)
+                    .source(sourceName)
+                    .sourceUrl(link)
+                    .threatCategory(category)
+                    .affectedOrganization("See official " + sourceName + " publication")
+                    .affectedIndustry(isAi ? "AI & Technology Ecosystem" : "Cross-Sector / Enterprise & Critical Infrastructure")
+                    .affectedTechnology(isAi ? "AI / ML Systems & Applications" : "Enterprise & Network Systems")
+                    .severity(severity)
+                    .aiRelated(isAi)
+                    .aiAttackType(isAi ? "AI Cybersecurity Research / Threat Advisory" : null)
+                    .threatStatus("MIT".equals(sourceName) ? "EMERGING_THREAT" : "CONFIRMED_ADVISORY")
+                    .attackType(category)
+                    .attackVector("Refer to official " + sourceName + " publication")
+                    .affectedSystems("Refer to official " + sourceName + " advisory details")
+                    .mitreTechniques(isAi ? "ATLAS AML.T0051 - Adversarial ML / AI Security" : "Refer to official advisory")
+                    .defensiveActions("Review the full " + sourceName + " publication and apply recommended mitigations.")
+                    .attributionStatus("Official Publication (" + sourceName + ")")
+                    .tags(sourceName.toLowerCase() + (isAi ? ",ai-security,ai-cyber" : ",advisory"))
+                    .build();
+
+            if (saveIfNotDuplicate(incident)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private String extractGroup(Pattern p, String text) {
+        Matcher m = p.matcher(text);
+        return m.find() ? m.group(1) : "";
+    }
+
+    private String cleanXmlText(String raw) {
+        if (raw == null) return "";
+        return raw.replaceAll("<[^>]+>", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replaceAll("\\s+", " ").trim();
+    }
+
+    private LocalDateTime parseRfc1123ToLocalDateTime(String pubDate) {
+        if (pubDate != null && !pubDate.isEmpty()) {
+            try {
+                LocalDateTime dt = ZonedDateTime.parse(pubDate.trim(), DateTimeFormatter.RFC_1123_DATE_TIME)
+                        .withZoneSameInstant(ZoneId.systemDefault())
+                        .toLocalDateTime();
+                if (dt.getYear() < 100) {
+                    dt = dt.withYear(dt.getYear() + 2000);
+                }
+                return dt;
+            } catch (Exception ignored) {}
+        }
+        return LocalDateTime.now();
+    }
+
+    private LocalDateTime parseIsoToLocalDateTime(String isoStr) {
+        if (isoStr != null && !isoStr.isEmpty()) {
+            try {
+                return OffsetDateTime.parse(isoStr)
+                        .atZoneSameInstant(ZoneId.systemDefault())
+                        .toLocalDateTime();
+            } catch (Exception ignored) {
+                try {
+                    return LocalDateTime.parse(isoStr);
+                } catch (Exception ignored2) {}
+            }
+        }
+        return LocalDateTime.now();
+    }
+
+    private boolean containsAiSecurityKeywords(String text) {
+        String lower = text.toLowerCase();
+        return lower.contains("artificial intelligence") || lower.contains("llm") || lower.contains("prompt injection")
+                || lower.contains("machine learning") || lower.contains("deepfake") || lower.contains("generative ai")
+                || lower.contains("autonomous agent") || lower.contains("model poisoning") || lower.contains("ai system")
+                || lower.contains("ai model") || lower.contains(" ai ");
+    }
+
+    private String inferCategory(String lower, boolean isAi, String sourceName) {
+        if (isAi) return "AI-Powered Cyberattacks";
+        if (lower.contains("ransomware")) return "Ransomware Attacks";
+        if (lower.contains("zero-day") || lower.contains("actively exploited")) return "Zero-Day Vulnerabilities";
+        if (lower.contains("supply chain")) return "Supply Chain Attacks";
+        if (lower.contains("phishing") || lower.contains("social engineering")) return "Phishing & Social Engineering";
+        if (lower.contains("breach") || lower.contains("data leak") || lower.contains("exfiltrat")) return "Data Breaches & Data Leaks";
+        if (lower.contains("cloud") || lower.contains("kubernetes") || lower.contains("container")) return "Cloud & Infrastructure Attacks";
+        if (lower.contains("apt") || lower.contains("malware") || lower.contains("trojan")) return "Malware & Advanced Persistent Threats (APT)";
+        return "MIT".equals(sourceName) ? "Latest Cyber Attack News" : "Critical Security Advisories";
+    }
+
+    private String inferSeverity(String lower, String sourceName) {
+        if (lower.contains("critical") || lower.contains("emergency directive") || lower.contains("ransomware")) return "Critical";
+        if (lower.contains("high") || lower.contains("exploit") || lower.contains("vulnerability")) return "High";
+        return "MIT".equals(sourceName) ? "Medium" : "High";
+    }
+
+    private String mapCvssToSeverity(double score) {
+        if (score >= 9.0) return "Critical";
+        if (score >= 7.0) return "High";
+        if (score >= 4.0) return "Medium";
+        if (score > 0.0) return "Low";
+        return "Informational";
     }
 
     public int seedVerifiedBaselineIntelligence() {
@@ -386,7 +669,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("NIST AI 100-2e2023: Adversarial Machine Learning Taxonomy & Emerging Threat Landscape")
                 .summary("NIST formalizes attack classifications against predictive and generative AI systems—including direct/indirect prompt injection, data poisoning, evasion, and privacy leakage.")
-                .publishedAt(LocalDateTime.of(2024, 1, 4, 14, 0))
+                .publishedAt(LocalDate.of(2024, 1, 4).atStartOfDay())
                 .source("NIST")
                 .sourceUrl("https://csrc.nist.gov/pubs/ai/100/2/e2023/final")
                 .threatCategory("AI-Powered Cyberattacks")
@@ -409,7 +692,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("runc Container Escape Vulnerability ('Leaky Vessels' / CVE-2024-21626)")
                 .summary("File descriptor leak in runc allowed malicious container images or exec sessions to escape container isolation and access host filesystem namespaces.")
-                .publishedAt(LocalDateTime.of(2024, 1, 31, 18, 30))
+                .publishedAt(LocalDate.of(2024, 1, 31).atStartOfDay())
                 .source("NIST")
                 .sourceUrl("https://nvd.nist.gov/vuln/detail/CVE-2024-21626")
                 .threatCategory("Cloud & Infrastructure Attacks")
@@ -457,7 +740,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("CISA Emergency Directive 24-01: Active Exploitation of Ivanti Connect Secure Zero-Days")
                 .summary("Authentication bypass (CVE-2023-46805) chained with command injection (CVE-2024-21887) in Ivanti Connect Secure and Policy Secure VPN appliances.")
-                .publishedAt(LocalDateTime.of(2024, 1, 19, 15, 0))
+                .publishedAt(LocalDate.of(2024, 1, 19).atStartOfDay())
                 .source("CISA")
                 .sourceUrl("https://www.cisa.gov/news-events/directives/ed-24-01-mitigate-ivanti-connect-secure-and-ivanti-policy-secure-vulnerabilities")
                 .threatCategory("Zero-Day Vulnerabilities")
@@ -481,7 +764,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("CISA Joint Advisory: ALPHV/BlackCat Ransomware Operations & Healthcare Sector Impact")
                 .summary("CISA and FBI highlight escalated ALPHV/BlackCat ransomware-as-a-service attacks utilizing compromised credentials and remote access tools to exfiltrate data and encrypt critical networks.")
-                .publishedAt(LocalDateTime.of(2024, 2, 27, 13, 20))
+                .publishedAt(LocalDate.of(2024, 2, 27).atStartOfDay())
                 .source("CISA")
                 .sourceUrl("https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-353a")
                 .threatCategory("Ransomware Attacks")
@@ -503,7 +786,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("Snowflake Customer Environments Targeted via Infostealer Credential Reuse")
                 .summary("Threat actors accessed multiple enterprise Snowflake cloud data warehouse tenants using valid credentials previously harvested by infostealer malware where MFA was not enforced.")
-                .publishedAt(LocalDateTime.of(2024, 6, 10, 14, 10))
+                .publishedAt(LocalDate.of(2024, 6, 10).atStartOfDay())
                 .source("CISA")
                 .sourceUrl("https://www.cisa.gov/news-events/cybersecurity-advisories")
                 .threatCategory("Data Breaches & Data Leaks")
@@ -525,7 +808,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("CISA Joint Advisory AA24-038A: Living-off-the-Land APT Persistence in Critical Infrastructure")
                 .summary("CISA, NSA, and FBI warn of Volt Typhoon APT pre-positioning inside communications, energy, transportation, and water networks using native OS administration tools.")
-                .publishedAt(LocalDateTime.of(2024, 2, 7, 16, 0))
+                .publishedAt(LocalDate.of(2024, 2, 7).atStartOfDay())
                 .source("CISA")
                 .sourceUrl("https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-038a")
                 .threatCategory("Malware & Advanced Persistent Threats (APT)")
@@ -547,7 +830,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("MIT CSAIL & MIT Technology Review: AI-Driven Phishing & Agent Prompt Hijacking Risks")
                 .summary("MIT cybersecurity researchers analyze how generative AI lowers the barrier to convincing spearphishing while introducing indirect prompt injection hazards in autonomous web/email agents.")
-                .publishedAt(LocalDateTime.of(2025, 3, 14, 10, 30))
+                .publishedAt(LocalDate.of(2025, 3, 14).atStartOfDay())
                 .source("MIT")
                 .sourceUrl("https://news.mit.edu/topic/cyber-security")
                 .threatCategory("AI-Powered Cyberattacks")
@@ -570,7 +853,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("CERT-In Advisory: Deepfake Voice/Video Impersonation & AI-Assisted Executive Fraud")
                 .summary("CERT-In cautions Indian enterprises and financial institutions regarding synthetic audio/video impersonation used to authorize fraudulent transfers and bypass identity checks.")
-                .publishedAt(LocalDateTime.of(2025, 2, 18, 9, 45))
+                .publishedAt(LocalDate.of(2025, 2, 18).atStartOfDay())
                 .source("CERT-In")
                 .sourceUrl("https://www.cert-in.org.in/")
                 .threatCategory("Phishing & Social Engineering")
@@ -593,7 +876,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("CISA Joint Guidance: Deploying AI Systems Securely & Defending ML Infrastructure")
                 .summary("CISA and international cybersecurity partners issue operational guidance to harden AI infrastructure, secure model weights, and prevent unauthorized access to GPU training/inference clusters.")
-                .publishedAt(LocalDateTime.of(2024, 4, 15, 15, 30))
+                .publishedAt(LocalDate.of(2024, 4, 15).atStartOfDay())
                 .source("CISA")
                 .sourceUrl("https://www.cisa.gov/ai")
                 .threatCategory("Cloud & Infrastructure Attacks")
@@ -616,7 +899,7 @@ public class CyberIntelligenceService {
         list.add(CyberIncident.builder()
                 .headline("MOVEit Transfer SQL Injection Mass Exploitation Campaign (CVE-2023-34362)")
                 .summary("Zero-day SQL injection flaw in Progress MOVEit Transfer web application exploited at scale to deploy the LEMURLOOT web shell and exfiltrate sensitive organizational files.")
-                .publishedAt(LocalDateTime.of(2023, 6, 7, 17, 0))
+                .publishedAt(LocalDate.of(2023, 6, 7).atStartOfDay())
                 .source("CISA")
                 .sourceUrl("https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a")
                 .threatCategory("Latest Cyber Attack News")

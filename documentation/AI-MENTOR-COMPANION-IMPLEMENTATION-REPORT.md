@@ -1,0 +1,42 @@
+# AI Learning Companion — Feature-by-Feature Implementation Report
+
+This report complements [AI-MENTOR-COMPANION-ASSESSMENT-AND-PLAN.md](./AI-MENTOR-COMPANION-ASSESSMENT-AND-PLAN.md) with post-implementation traceability. All additions are strictly additive and preserve existing features, navigation items, APIs, and database tables.
+
+---
+
+## Feature Summary & Traceability
+
+| Feature | Existing Behavior | New Behavior | Key Files / APIs / Tables |
+|---|---|---|---|
+| **1. Context-Aware AI Mentor** | Used `LearningPlan`, active module, completed modules, and recommendations. | Enriched with `CompanionPreference`, `LearnerMemory`, active `MisconceptionRecord`, retrieved `RagChunk` context, and teaching/interaction/language rules. | `MentorService`, `MentorController` (`/api/v1/mentor/chat`), `MentorComponent` |
+| **2. Socratic Learning Mode** | Single direct reply mode. | Supports `DIRECT`, `SOCRATIC`, `GUIDED`, and `PRACTICE` interaction modes + quick `Give Direct Explanation` button at any turn. | `CompanionPreference` (`companion_preferences`), `MentorService.describeInteractionMode` |
+| **3. RAG-Based Knowledge Assistant** | Static active-module description only. | Auto-indexes all active modules & reference guides + supports uploading/ingesting `.md`, `.txt`, `.pdf`, `.docx`, `.pptx`, and source code files (`<= 5 MB`), heading-aware chunking with overlap, hybrid semantic+lexical retrieval, collection/module metadata filtering, admin approval, and inline `[Document § Section]` citations. | `RagKnowledgeService`, `RagDocument`, `RagChunk` (`rag_documents`, `rag_chunks`), `/api/v1/companion/rag/**`, `KnowledgeLibraryPanelComponent` |
+| **4. Personalized Learning Memory** | Implicit via plan/progress only. | Persistent user-editable `LearnerMemory` (`LEARNED_TOPIC`, `STRUGGLE_TOPIC`, `FAQ`, `PREFERENCE`, `MISCONCEPTION`, `GOAL`) with view/add/edit/delete controls and zero sensitive PII storage. | `CompanionMemoryService`, `LearnerMemory` (`learner_memories`), `/api/v1/companion/memories/**`, `LearningContextPanelComponent` |
+| **5. Multiple Teaching Modes** | One explanation style. | Selectable `BEGINNER`, `DETAILED`, `PRACTICAL`, `INTERVIEW`, and `EXPERT` teaching styles without altering core curriculum content. | `CompanionPreference`, `MentorComponent`, `MentorService.describeTeachingMode` |
+| **6. Interactive Code Playground** | Static snippet copy in chat only. | Interactive Java, Python, JavaScript, TypeScript, and SQL playground with starter exercises, static security/style checks, formatting, downloadable runnable files, expected vs. actual output comparison, AI review, and external isolated sandbox webhook (`CODE_SANDBOX_URL`) — never executes arbitrary code inside backend JVM. | `CodePlaygroundService`, `/api/v1/companion/playground/**`, `CodePlaygroundPanelComponent` |
+| **7. Voice-Based AI Mentor** | Mic-only STT inside floating `ChatbotComponent`. | Full voice controls inside AI Mentor: browser `SpeechRecognition` input, `speechSynthesis` TTS playback, Pause/Resume/Stop, playback speed (`0.75x–1.75x`), auto-speak toggle, and localized `en-US` / `hi-IN` / `mr-IN` speech codes. | `MentorComponent`, `CompanionSettingsPanelComponent` |
+| **8. Visual Learning Assistant** | None. | Image upload (PNG/JPEG/WEBP, size/MIME validated) wired to multimodal `HttpLlmProviderClient` (`OpenAI Vision`, `Gemini`, `Anthropic Claude`, `Ollama`). Clearly indicates if no provider is configured without fabricating visual results. | `HttpLlmProviderClient.generateMultimodalCompletion`, `MentorService.analyzeVisualInput`, `/api/v1/companion/visual/analyze`, `VisualLearningPanelComponent` |
+| **9. Misconception Detection** | None. | Hybrid misconception detector flagging AI/ML, Training/Inference, Embeddings, RAG/Fine-Tuning, and Agent confusions; saves contrasting example, schedules SM-2 card, and allows resolving without permanently labeling learner weak. | `CompanionMemoryService`, `MisconceptionRecord` (`misconception_records`), `/api/v1/companion/misconceptions/**` |
+| **10. Smart Revision & Spaced Repetition** | Basic quiz review & daily task scheduler. | SM-2 interval flashcard scheduling (`1d -> 3d -> eased interval`), recall quality ratings (`1/3/4/5`), due/upcoming tracker, weekly revision summary, and user toggle to disable/enable reminders. | `RevisionItem` (`revision_items`), `/api/v1/companion/revisions/**`, `PracticeProjectsPanelComponent` |
+| **11. Multi-Agent Learning Architecture** | Direct single-path LLM call. | `LearningAgentOrchestrator` routes simple queries via single-agent fast path and engages specialized agents (`TEACHING_AGENT`, `RESEARCH_AGENT`, `CODING_AGENT`, `ASSESSMENT_AGENT`, `PLANNER_AGENT`, `RECOMMENDATION_AGENT`, `PROGRESS_AGENT`, `REVIEWER_AGENT`) selectively when multi-step coordination adds value. | `LearningAgentOrchestrator`, `MentorService.chatAdvanced` |
+| **12. Project-Based Learning** | Text-only miniProject field on modules. | 6 seeded step-by-step guided projects (`Basic AI Chatbot`, `LLM App`, `RAG Assistant`, `Spring Boot + Ollama`, `Tool-Calling Agent`, `Multi-Agent App`) with prerequisites, architecture, milestones, testing & evaluation criteria, and mentor milestone coaching. | `GuidedProject`, `ProjectProgress` (`guided_projects`, `project_progress`), `ProjectAndInterviewService`, `/api/v1/companion/projects/**` |
+| **13. Multilingual AI Learning** | English only. | Supports `EN` (English), `HI` (Hindi), and `MR` (Marathi) explanations while preserving standard English technical terms alongside translations. | `CompanionPreference.preferredLanguage`, `MentorService.describeLanguageRule` |
+| **14. Learning Analytics** | Module & assessment tables only. | Added **Learning Insights** tracking topics studied, topics mastered, knowledge improvement delta, active vs. resolved misconceptions, spaced-repetition mastered cards, and best interview readiness. | `ProjectAndInterviewService.getLearningInsights`, `/api/v1/companion/insights`, `ProgressPageComponent` |
+| **15. Mock Interview Preparation** | None. | Tracks for Java, Spring Boot, Microservices, AI/ML, Generative AI, LLM/RAG, and AI Agents with Q&A evaluation, expected summaries, follow-up probes, and readiness scoring (`0–100%`). | `InterviewSession` (`interview_sessions`), `/api/v1/companion/interviews/**`, `MockInterviewPanelComponent` |
+| **16. AI Mentor Feedback** | Helpful / Not Helpful only. | Granular feedback categories (`HELPFUL`, `NOT_HELPFUL`, `INCORRECT_INFO`, `TOO_TECHNICAL`, `TOO_BASIC`, `NEEDS_EXAMPLES`) quarantined for admin monitoring (never auto-used for training). | `MentorFeedback`, `/api/v1/mentor/feedback` |
+| **Admin Governance & Security** | Tools, News, Interests, System, Users. | Added `AI Companion Governance` tab in `AdminPanelComponent` for feature toggles, prompt templates, RAG document approvals, AI draft question approvals, token/cost telemetry, feedback summaries, and audit logging. | `CompanionAdminService`, `PromptTemplate`, `CompanionFeatureToggle`, `CompanionAuditLog`, `/api/v1/companion/admin/**`, `AdminPanelComponent` |
+
+---
+
+## Database & Gateway Changes
+
+- **Gateway**: Added `/api/v1/companion/**` to `learning-service` route in [backend/gateway-service/src/main/resources/application.yml](../backend/gateway-service/src/main/resources/application.yml).
+- **Schema**: Updated [database/schema.sql](../database/schema.sql) and created incremental migration [database/companion_enhancement_delta.sql](../database/companion_enhancement_delta.sql).
+
+---
+
+## Limitations & External Setup Notes
+
+1. **External LLM & Multimodal Vision**: Configure `AI_PROVIDER` (`openai`, `gemini`, `anthropic`, `ollama`, or `auto`) and backend API keys/URLs (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OLLAMA_BASE_URL`). When unset, AI chat and visual endpoints return explicit setup guidance without fabricating outputs.
+2. **Code Execution Sandbox**: Arbitary code execution inside the main Spring Boot JVM is intentionally blocked. Set `CODE_SANDBOX_URL` to an external isolated container runner (e.g., Judge0 / Firecracker service) to enable live execution; otherwise the playground runs static checks, expected/actual comparison, and file downloads cleanly.
+3. **PDF Extraction Scope**: Built-in PDF parsing extracts standard literal/ASCII text streams cleanly without external native binaries; scanned image-only PDFs require OCR preprocessing or Vision upload via **Visual Learning**.

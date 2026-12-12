@@ -1,0 +1,12 @@
+environment             = "dev"
+aws_region              = "us-east-1"
+vpc_cidr                = "10.10.0.0/16"
+single_nat_gateway      = true
+eks_node_instance_types = ["t3.medium"]
+eks_min_size            = 2
+eks_max_size            = 3
+eks_desired_size        = 2
+enable_rds              = false
+create_shared_ecr       = true
+create_github_oidc      = true
+github_repository       = "GovindCoding/AI_Learning_APP"

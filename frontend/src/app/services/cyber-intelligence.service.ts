@@ -3,8 +3,9 @@ import { isPlatformBrowser } from '@angular/common';
 import { AiThreatLandscapeItem, CyberIncident } from '../types';
 import { mockAiThreatLandscape, mockCyberIncidents } from '../utils/cyber-mock-data';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
-const API_BASE_URL = 'http://localhost:8080/api/v1/cyber';
+const API_BASE_URL = `${environment.apiBaseUrl}/cyber`;
 
 @Injectable({
   providedIn: 'root'

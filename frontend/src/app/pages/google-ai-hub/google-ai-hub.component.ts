@@ -49,14 +49,14 @@ import { Tool, NewsArticle, LearningNode } from '../../types';
       </div>
 
       <!-- Ecosystem Hero Showcase Banner -->
-      <div class="relative overflow-hidden rounded-3xl p-8 bg-gradient-to-r from-neon-cyan/15 via-neon-violet/10 to-transparent border border-neon-cyan/25 shadow-glass">
+      <div class="relative overflow-hidden rounded-3xl p-5 sm:p-8 bg-gradient-to-r from-neon-cyan/15 via-neon-violet/10 to-transparent border border-neon-cyan/25 shadow-glass">
         <div class="relative z-10 max-w-2xl space-y-3">
           <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-neon-cyan/15 text-neon-cyan text-[10px] font-bold border border-neon-cyan/25">
             <app-icon name="sparkles" className="w-3.5 h-3.5"></app-icon>
             <span>{{ heroSubtitle }}</span>
           </div>
 
-          <h2 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
             {{ heroTitle }}
           </h2>
 
@@ -124,7 +124,7 @@ import { Tool, NewsArticle, LearningNode } from '../../types';
 
       <!-- Ecosystem Tools Cards -->
       <div class="space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-lg flex items-center gap-2">
             <app-icon name="grid" className="w-5 h-5 text-neon-cyan"></app-icon> Featured Ecosystem Tools & APIs
           </h3>
@@ -172,7 +172,7 @@ import { Tool, NewsArticle, LearningNode } from '../../types';
 
       <!-- Ecosystem News Articles -->
       <div class="space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-lg flex items-center gap-2">
             <app-icon name="newspaper" className="w-5 h-5 text-neon-violet"></app-icon> Latest Ecosystem Announcements & Research
           </h3>

@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ai-learning-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+  - hpa.yaml
+  - pdb.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: ai-tracker-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_JPA_SHOW_SQL=false
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=validate
+      # Replace with your Terraform RDS endpoint output before manual apply (CI/CD overrides this dynamically)
+      - MYSQL_HOST=<PROD_RDS_ENDPOINT>
+      - MYSQL_USE_SSL=true
+      - CORS_ALLOWED_ORIGIN_PATTERNS=https://ai-learning.example.com
+      - APP_FRONTEND_URL=https://ai-learning.example.com
+      - APP_MAIL_ENABLED=true
+      - APP_MAIL_FROM=no-reply@ai-learning.example.com
+      - SPRING_MAIL_HOST=email-smtp.us-east-1.amazonaws.com
+      - SPRING_MAIL_PORT=587
+      - PASSWORD_RESET_DEV_PREVIEW=false
+
+patches:
+  - path: patch-remove-local-mysql.yaml
+  - path: patch-ingress.yaml
+  - path: patch-replicas.yaml
+
+images:
+  - name: ai-discovery-server
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/discovery-server
+    newTag: prod-latest
+  - name: ai-gateway-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/gateway-service
+    newTag: prod-latest
+  - name: ai-auth-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/auth-service
+    newTag: prod-latest
+  - name: ai-learning-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/learning-service
+    newTag: prod-latest
+  - name: ai-tools-news-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/tools-news-service
+    newTag: prod-latest
+  - name: ai-social-image-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/social-image-service
+    newTag: prod-latest
+  - name: ai-frontend-ui
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/frontend
+    newTag: prod-latest

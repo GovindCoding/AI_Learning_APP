@@ -1,0 +1,21 @@
+# Test / Staging environment overrides
+services:
+  mysql-db:
+    restart: always
+  discovery-server:
+    restart: always
+  gateway-service:
+    restart: always
+  auth-service:
+    restart: always
+  learning-service:
+    restart: always
+  tools-news-service:
+    restart: always
+  social-image-service:
+    restart: always
+  frontend:
+    restart: always
+    build:
+      args:
+        BUILD_ENV: test

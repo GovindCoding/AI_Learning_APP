@@ -18,7 +18,7 @@ import { LearningNode } from '../../types';
           <h2 class="text-xl font-bold">Your Curriculum Pathway</h2>
           <p class="text-xs text-slate-400">Complete nodes sequentially, take quizzes, and earn XP to level up.</p>
         </div>
-        <div class="flex items-center space-x-6 text-xs text-slate-400">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
           <div class="flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-neon-emerald shadow-neon-emerald inline-block"></span>
             <span>Completed</span>
@@ -35,20 +35,20 @@ import { LearningNode } from '../../types';
       </div>
 
       <!-- Timeline Layout -->
-      <div class="relative max-w-3xl mx-auto px-4 py-8">
+      <div class="relative max-w-3xl mx-auto px-1 sm:px-4 py-4 sm:py-8">
         
         <!-- Continuous Connecting Line -->
-        <div class="absolute left-[39px] md:left-1/2 top-4 bottom-4 w-1 bg-slate-200 dark:bg-slate-800 -translate-x-1/2 z-0"></div>
+        <div class="absolute left-[23px] sm:left-[39px] md:left-1/2 top-4 bottom-4 w-1 bg-slate-200 dark:bg-slate-800 -translate-x-1/2 z-0"></div>
 
         <!-- Dynamic Nodes timeline -->
-        <div class="space-y-12 relative z-10">
+        <div class="space-y-8 sm:space-y-12 relative z-10">
           @for (node of sortedNodes; track node.id; let index = $index) {
             <div 
               [class]="'flex flex-col md:flex-row items-start relative ' + (index % 2 === 0 ? 'md:flex-row-reverse' : '')"
             >
               
               <!-- Timeline Center Bullet Indicator -->
-              <div class="absolute left-[39px] md:left-1/2 top-6 -translate-x-1/2 z-20 flex items-center justify-center">
+              <div class="absolute left-[23px] sm:left-[39px] md:left-1/2 top-6 -translate-x-1/2 z-20 flex items-center justify-center">
                 <div [class]="'w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-300 ' + getNodeStatusBulletClass(node)">
                   @if (isNodeLocked(node)) {
                     <app-icon name="lock" className="w-3.5 h-3.5"></app-icon>
@@ -64,7 +64,7 @@ import { LearningNode } from '../../types';
               <div class="hidden md:block w-1/2"></div>
 
               <!-- Content Card Container -->
-              <div class="w-full md:w-[calc(50%-40px)] pl-16 md:pl-0">
+              <div class="w-full md:w-[calc(50%-40px)] pl-12 sm:pl-16 md:pl-0">
                 <app-glass-card 
                   [hoverGlow]="!isNodeLocked(node)"
                   [customClass]="'transition-all duration-300 relative border ' + 

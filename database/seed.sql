@@ -9,6 +9,7 @@ USE ai_auth_db;
 -- Standard Roles
 INSERT INTO roles (id, name) VALUES (1, 'ROLE_USER') ON DUPLICATE KEY UPDATE name=name;
 INSERT INTO roles (id, name) VALUES (2, 'ROLE_ADMIN') ON DUPLICATE KEY UPDATE name=name;
+INSERT INTO roles (id, name) VALUES (3, 'ROLE_GUEST') ON DUPLICATE KEY UPDATE name=name;
 
 -- Gamification Badges
 INSERT INTO badges (name, description, icon_name, xp_requirement) VALUES

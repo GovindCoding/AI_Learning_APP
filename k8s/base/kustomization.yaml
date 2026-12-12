@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - configmap.yaml
+  - secret.yaml
+  - mysql-init-configmap.yaml
+  - mysql-deployment.yaml
+  - discovery-deployment.yaml
+  - social-image-deployment.yaml
+  - gateway-deployment.yaml
+  - microservices-deployment.yaml
+  - frontend-deployment.yaml
+  - ingress.yaml

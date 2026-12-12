@@ -1,8 +1,9 @@
-import { Component, ElementRef, ViewChild, AfterViewChecked, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { Component, ElementRef, ViewChild, AfterViewChecked, OnInit, inject, PLATFORM_ID, Output, EventEmitter } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 import { LearningService } from '../../services/learning.service';
+import { MentorService } from '../../services/mentor.service';
 import { IconComponent } from '../icon/icon.component';
 
 interface Message {
@@ -16,19 +17,20 @@ interface Message {
   standalone: true,
   imports: [CommonModule, FormsModule, IconComponent],
   template: `
-    <div class="fixed bottom-6 right-6 z-50">
+    <div class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 max-w-[calc(100vw-2rem)]">
       
       <!-- Collapsed Chat Bubble -->
       @if (!isOpen) {
         <button
           (click)="isOpen = true"
-          class="w-16 h-16 rounded-full bg-gradient-to-br from-neon-cyan to-neon-violet flex items-center justify-center text-white shadow-neon-cyan hover:scale-110 active:scale-95 transition-all duration-300 relative group animate-bounce"
+          class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-neon-cyan to-neon-violet flex items-center justify-center text-white shadow-neon-cyan hover:scale-110 active:scale-95 transition-all duration-300 relative group animate-bounce"
+          aria-label="Open AI Mentor Chat"
         >
-          <app-icon name="brain" className="w-8 h-8"></app-icon>
+          <app-icon name="brain" className="w-7 h-7 sm:w-8 sm:h-8"></app-icon>
           <span class="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 rounded-full text-[10px] flex items-center justify-center font-bold">1</span>
           
           <!-- Tooltip -->
-          <span class="absolute right-20 bg-slate-900/90 text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 border border-neon-cyan/20 pointer-events-none whitespace-nowrap">
+          <span class="hidden sm:inline-block absolute right-20 bg-slate-900/90 text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 border border-neon-cyan/20 pointer-events-none whitespace-nowrap">
             Ask AI Mentor
           </span>
         </button>
@@ -36,7 +38,7 @@ interface Message {
 
       <!-- Expanded Chat Window -->
       @if (isOpen) {
-        <div class="w-[420px] h-[550px] glass-panel rounded-3xl border border-borderBg-light dark:border-borderBg-dark shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
+        <div class="w-[calc(100vw-2rem)] sm:w-[400px] md:w-[420px] h-[min(78dvh,550px)] sm:h-[550px] max-h-[calc(100dvh-2rem)] glass-panel bg-white/95 dark:bg-slate-900/95 rounded-3xl border border-borderBg-light dark:border-borderBg-dark shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
           
           <!-- Header -->
           <div class="p-4 border-b border-borderBg-light dark:border-borderBg-dark bg-gradient-to-r from-neon-cyan/10 to-neon-violet/10 flex items-center justify-between">
@@ -51,12 +53,20 @@ interface Message {
                 </span>
               </div>
             </div>
-            <button
-              (click)="isOpen = false"
-              class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
-            >
-              <app-icon name="x" className="w-5 h-5 text-slate-400 hover:text-slate-250"></app-icon>
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button
+                (click)="openFullMentor()"
+                class="px-2.5 py-1 rounded-lg bg-neon-cyan/15 text-neon-cyan text-[11px] font-semibold hover:bg-neon-cyan/25"
+              >
+                Full Mentor
+              </button>
+              <button
+                (click)="isOpen = false"
+                class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+              >
+                <app-icon name="x" className="w-5 h-5 text-slate-400 hover:text-slate-250"></app-icon>
+              </button>
+            </div>
           </div>
 
           <!-- Messages Body -->
@@ -133,7 +143,7 @@ interface Message {
               name="chatInput"
               [placeholder]="isListening ? 'Listening...' : 'Type a question...'"
               [disabled]="isListening"
-              class="flex-1 bg-slate-100 dark:bg-slate-800/50 border border-borderBg-light dark:border-borderBg-dark rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-neon-cyan transition-all"
+              class="flex-1 min-w-0 bg-slate-100 dark:bg-slate-800/50 border border-borderBg-light dark:border-borderBg-dark rounded-xl px-3 sm:px-4 py-2.5 text-sm focus:outline-none focus:border-neon-cyan transition-all"
             />
             <button
               type="submit"
@@ -151,9 +161,11 @@ interface Message {
 })
 export class ChatbotComponent implements OnInit, AfterViewChecked {
   @ViewChild('messagesContainer') private messagesContainer?: ElementRef<HTMLDivElement>;
+  @Output() openMentorPage = new EventEmitter<void>();
 
   authService = inject(AuthService);
   learningService = inject(LearningService);
+  private mentorService = inject(MentorService);
   private platformId = inject(PLATFORM_ID);
 
   isOpen: boolean = false;
@@ -258,30 +270,38 @@ export class ChatbotComponent implements OnInit, AfterViewChecked {
     };
   }
 
-  handleSendMessage(e?: Event): void {
-    if (e) e.preventDefault();
-    if (!this.inputText.trim()) return;
-
-    const userMessage: Message = { sender: 'user', text: this.inputText };
-    this.messages.push(userMessage);
-    const sentText = this.inputText;
-    this.inputText = '';
-
-    setTimeout(() => {
-      const aiReply = this.generateAIResponse(sentText);
-      this.messages.push({ sender: 'assistant', text: aiReply.text, code: aiReply.code });
-    }, 800);
+  openFullMentor(): void {
+    this.isOpen = false;
+    this.openMentorPage.emit();
   }
 
-  triggerQuickPrompt(prompt: string): void {
+  async handleSendMessage(e?: Event): Promise<void> {
+    if (e) e.preventDefault();
+    const sentText = this.inputText.trim();
+    if (!sentText) return;
+
+    this.messages.push({ sender: 'user', text: sentText });
+    this.inputText = '';
+
+    const user = this.authService.user();
+    if (!user || user.id <= 0) {
+      this.messages.push({
+        sender: 'assistant',
+        text: 'Please sign in to chat with your personalized AI Mentor and save conversation history.'
+      });
+      return;
+    }
+
+    const res = await this.mentorService.sendMessage({ message: sentText });
+    if (res?.latestMessage?.message) {
+      this.messages.push({ sender: 'assistant', text: res.latestMessage.message });
+    } else if (this.mentorService.errorMessage()) {
+      this.messages.push({ sender: 'assistant', text: this.mentorService.errorMessage() });
+    }
+  }
+
+  async triggerQuickPrompt(prompt: string): Promise<void> {
     this.inputText = prompt;
-    setTimeout(() => {
-      this.messages.push({ sender: 'user', text: prompt });
-      this.inputText = '';
-      setTimeout(() => {
-        const aiReply = this.generateAIResponse(prompt);
-        this.messages.push({ sender: 'assistant', text: aiReply.text, code: aiReply.code });
-      }, 700);
-    }, 50);
+    await this.handleSendMessage();
   }
 }

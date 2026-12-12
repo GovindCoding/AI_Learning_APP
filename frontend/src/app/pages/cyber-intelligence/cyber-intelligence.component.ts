@@ -491,7 +491,7 @@ import { CYBER_SECTIONS, TRUSTED_CYBER_SOURCES } from '../../utils/cyber-mock-da
                 <!-- Technical & Impact Metadata -->
                 <div class="p-3 rounded-xl bg-slate-100/70 dark:bg-slate-900/50 border border-borderBg-light dark:border-borderBg-dark space-y-1.5 text-[11px]">
                   <div class="flex items-center gap-1.5 text-slate-400">
-                    <app-icon name="clock" className="w-3.5 h-3.5 shrink-0"></app-icon>
+                    <app-icon [name]="hasClockTime(item.publishedAt) ? 'clock' : 'calendar'" className="w-3.5 h-3.5 shrink-0"></app-icon>
                     <span>{{ formatDateTime(item.publishedAt) }}</span>
                   </div>
 
@@ -1025,9 +1025,45 @@ export class CyberAttackIntelligenceComponent implements OnInit {
     }
   }
 
-  formatDateTime(dateStr: string): string {
+  hasClockTime(dateStr: string): boolean {
+    if (!dateStr) return false;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return false;
+    if (/T00:00:00(\.\d+)?(Z)?$/i.test(dateStr.trim())) return false;
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return false;
+    return !(d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0);
+  }
+
+  formatDateTime(dateStr: string): string {
+    if (!dateStr) return '';
+    const trimmed = dateStr.trim();
+
+    // Handle date-only strings (YYYY-MM-DD) safely in local calendar without timezone day-shift
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (dateOnlyMatch) {
+      const localDate = new Date(
+        Number(dateOnlyMatch[1]),
+        Number(dateOnlyMatch[2]) - 1,
+        Number(dateOnlyMatch[3])
+      );
+      return localDate.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+
+    const d = new Date(trimmed);
     if (isNaN(d.getTime())) return dateStr;
+
+    if (!this.hasClockTime(trimmed)) {
+      return d.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+
     return d.toLocaleString(undefined, {
       month: 'short',
       day: 'numeric',

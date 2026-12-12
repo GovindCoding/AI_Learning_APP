@@ -1,0 +1,222 @@
+name: Deploy to AWS EKS (Dev / Test / Production)
+
+on:
+  push:
+    branches:
+      - develop
+      - test
+      - staging
+      - main
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: 'Target environment to deploy'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - test
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  JAVA_VERSION: '21'
+  NODE_VERSION: '24'
+
+jobs:
+  resolve-environment:
+    name: 1. Resolve Target Environment
+    runs-on: ubuntu-latest
+    outputs:
+      env_name: ${{ steps.resolve.outputs.env_name }}
+      github_env: ${{ steps.resolve.outputs.github_env }}
+      angular_config: ${{ steps.resolve.outputs.angular_config }}
+      k8s_namespace: ${{ steps.resolve.outputs.k8s_namespace }}
+      image_tag: ${{ steps.resolve.outputs.image_tag }}
+    steps:
+      - name: Determine Environment from Branch / Dispatch
+        id: resolve
+        run: |
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENV_NAME="${{ inputs.target_environment }}"
+          elif [[ "${{ github.ref }}" == "refs/heads/main" ]] || [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            ENV_NAME="prod"
+          elif [[ "${{ github.ref }}" == "refs/heads/test" ]] || [[ "${{ github.ref }}" == "refs/heads/staging" ]]; then
+            ENV_NAME="test"
+          else
+            ENV_NAME="dev"
+          fi
+
+          if [ "$ENV_NAME" = "prod" ]; then
+            GITHUB_ENV="production"
+            ANGULAR_CONFIG="production"
+          elif [ "$ENV_NAME" = "test" ]; then
+            GITHUB_ENV="test"
+            ANGULAR_CONFIG="test"
+          else
+            GITHUB_ENV="dev"
+            ANGULAR_CONFIG="dev"
+          fi
+
+          echo "env_name=${ENV_NAME}" >> "$GITHUB_OUTPUT"
+          echo "github_env=${GITHUB_ENV}" >> "$GITHUB_OUTPUT"
+          echo "angular_config=${ANGULAR_CONFIG}" >> "$GITHUB_OUTPUT"
+          echo "k8s_namespace=ai-learning-${ENV_NAME}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${ENV_NAME}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "Target: env=${ENV_NAME}, github_env=${GITHUB_ENV}, angular=${ANGULAR_CONFIG}, tag=${ENV_NAME}-${SHORT_SHA}"
+
+  build-and-push-ecr:
+    name: 2. Build & Push Images to Amazon ECR
+    runs-on: ubuntu-latest
+    needs: resolve-environment
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Package Spring Boot Microservices
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B package -DskipTests
+        working-directory: ./backend
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & Push Service Images
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ needs.resolve-environment.outputs.image_tag }}
+          ENV_NAME: ${{ needs.resolve-environment.outputs.env_name }}
+          ANGULAR_CONFIG: ${{ needs.resolve-environment.outputs.angular_config }}
+        run: |
+          set -euo pipefail
+          JAVA_SERVICES=("discovery-server" "gateway-service" "auth-service" "learning-service" "tools-news-service")
+
+          for svc in "${JAVA_SERVICES[@]}"; do
+            REPO="${ECR_REGISTRY}/ai-learning/${svc}"
+            docker build -t "${REPO}:${IMAGE_TAG}" -t "${REPO}:${ENV_NAME}-latest" "./backend/${svc}"
+            docker push "${REPO}:${IMAGE_TAG}"
+            docker push "${REPO}:${ENV_NAME}-latest"
+          done
+
+          # Social Image Service (Node.js + Sharp)
+          IMG_REPO="${ECR_REGISTRY}/ai-learning/social-image-service"
+          docker build -t "${IMG_REPO}:${IMAGE_TAG}" -t "${IMG_REPO}:${ENV_NAME}-latest" ./backend/social-image-service
+          docker push "${IMG_REPO}:${IMAGE_TAG}"
+          docker push "${IMG_REPO}:${ENV_NAME}-latest"
+
+          # Angular Frontend
+          FE_REPO="${ECR_REGISTRY}/ai-learning/frontend"
+          docker build \
+            --build-arg BUILD_ENV="${ANGULAR_CONFIG}" \
+            -t "${FE_REPO}:${IMAGE_TAG}" \
+            -t "${FE_REPO}:${ENV_NAME}-latest" \
+            ./frontend
+          docker push "${FE_REPO}:${IMAGE_TAG}"
+          docker push "${FE_REPO}:${ENV_NAME}-latest"
+
+  deploy-to-eks:
+    name: 3. Deploy to Amazon EKS (${{ needs.resolve-environment.outputs.env_name }})
+    runs-on: ubuntu-latest
+    needs: [ resolve-environment, build-and-push-ecr ]
+    environment: ${{ needs.resolve-environment.outputs.github_env }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR (Get Registry URI)
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Update kubeconfig for EKS Cluster
+        env:
+          ENV_NAME: ${{ needs.resolve-environment.outputs.env_name }}
+        run: |
+          aws eks update-kubeconfig --region "${AWS_REGION}" --name "ai-learning-${ENV_NAME}-eks"
+
+      - name: Sync Secrets & Apply Kustomize Overlay
+        env:
+          ENV_NAME: ${{ needs.resolve-environment.outputs.env_name }}
+          NAMESPACE: ${{ needs.resolve-environment.outputs.k8s_namespace }}
+          ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
+          IMAGE_TAG: ${{ needs.resolve-environment.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          OVERLAY_DIR="k8s/overlays/${ENV_NAME}"
+
+          SECRET_JSON=$(aws secretsmanager get-secret-value \
+            --secret-id "ai-learning/${ENV_NAME}/app-secrets" \
+            --query SecretString --output text)
+
+          DB_USER=$(echo "$SECRET_JSON" | jq -r '.SPRING_DATASOURCE_USERNAME')
+          DB_PASS=$(echo "$SECRET_JSON" | jq -r '.SPRING_DATASOURCE_PASSWORD')
+          ROOT_PASS=$(echo "$SECRET_JSON" | jq -r '.MYSQL_ROOT_PASSWORD')
+          JWT_SECRET=$(echo "$SECRET_JSON" | jq -r '.APP_JWT_SECRET')
+          MYSQL_HOST=$(echo "$SECRET_JSON" | jq -r '.MYSQL_HOST')
+          MAIL_USER=$(echo "$SECRET_JSON" | jq -r '.SPRING_MAIL_USERNAME // ""')
+          MAIL_PASS=$(echo "$SECRET_JSON" | jq -r '.SPRING_MAIL_PASSWORD // ""')
+
+          # Populate base secret template in CI workspace before kustomize apply
+          cat > k8s/base/secret.yaml <<EOF
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: ai-tracker-secrets
+          type: Opaque
+          stringData:
+            SPRING_DATASOURCE_USERNAME: "${DB_USER}"
+            SPRING_DATASOURCE_PASSWORD: "${DB_PASS}"
+            MYSQL_ROOT_PASSWORD: "${ROOT_PASS}"
+            APP_JWT_SECRET: "${JWT_SECRET}"
+            SPRING_MAIL_USERNAME: "${MAIL_USER}"
+            SPRING_MAIL_PASSWORD: "${MAIL_PASS}"
+          EOF
+
+          # Replace placeholder ECR registry, image tags & RDS host in overlay copy
+          sed -i "s|<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com|${ECR_REGISTRY}|g" "${OVERLAY_DIR}/kustomization.yaml"
+          sed -i "s|newTag: ${ENV_NAME}-latest|newTag: ${IMAGE_TAG}|g" "${OVERLAY_DIR}/kustomization.yaml"
+          sed -i "s|<PROD_RDS_ENDPOINT>|${MYSQL_HOST}|g" "${OVERLAY_DIR}/kustomization.yaml"
+
+          kubectl apply -k "${OVERLAY_DIR}"
+
+          if [ "${MYSQL_HOST}" != "mysql-db" ]; then
+            kubectl patch configmap ai-tracker-config -n "${NAMESPACE}" --type merge -p "{\"data\":{\"MYSQL_HOST\":\"${MYSQL_HOST}\"}}"
+          fi
+
+      - name: Verify Rollout Status
+        env:
+          NAMESPACE: ${{ needs.resolve-environment.outputs.k8s_namespace }}
+        run: |
+          set -euo pipefail
+          for deploy in discovery-server social-image-service gateway-service auth-service learning-service tools-news-service frontend; do
+            kubectl rollout status "deployment/${deploy}" -n "${NAMESPACE}" --timeout=300s
+          done
+          kubectl get pods,svc,ingress -n "${NAMESPACE}"

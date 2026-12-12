@@ -14,4 +14,9 @@ public class JwtResponse {
     private String username;
     private String email;
     private List<String> roles;
+    private Boolean onboardingDone;
+
+    public JwtResponse(String token, Long id, String username, String email, List<String> roles) {
+        this(token, id, username, email, roles, true);
+    }
 }

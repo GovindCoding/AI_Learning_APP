@@ -1,22 +1,76 @@
 server:
-  port: 8082
+  port: ${SERVER_PORT:8082}
 
 spring:
   application:
     name: learning-service
   datasource:
-    url: jdbc:mysql://localhost:3306/ai_learning_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: admin1234
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/ai_learning_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:admin1234}
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    show-sql: ${SPRING_JPA_SHOW_SQL:true}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
 
 eureka:
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:http://localhost:8761/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  jwtSecret: ${APP_JWT_SECRET:ailearningtrackersecretkeykeykeykeykeykeykeykeykeykeykeykey}
+  ai:
+    active-provider: ${AI_PROVIDER:none} # openai | gemini | anthropic | ollama | none
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
+    max-retries: ${AI_MAX_RETRIES:2}
+    max-context-messages: ${AI_MAX_CONTEXT_MESSAGES:12}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:900}
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MINUTE:20}
+    daily-token-quota-per-user: ${AI_DAILY_TOKEN_QUOTA:50000}
+    response-cache-enabled: ${AI_RESPONSE_CACHE:true}
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      model: ${OPENAI_MODEL:gpt-4o-mini}
+      complex-model: ${OPENAI_COMPLEX_MODEL:gpt-4o}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+      model: ${GEMINI_MODEL:gemini-2.0-flash}
+      complex-model: ${GEMINI_COMPLEX_MODEL:gemini-2.5-pro}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com/v1}
+      model: ${ANTHROPIC_MODEL:claude-3-5-haiku-latest}
+      complex-model: ${ANTHROPIC_COMPLEX_MODEL:claude-3-7-sonnet-latest}
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:}
+      model: ${OLLAMA_MODEL:llama3.2}
+  assessment:
+    thresholds:
+      strong-min: ${ASSESSMENT_STRONG_MIN:85}
+      good-min: ${ASSESSMENT_GOOD_MIN:70}
+      partial-min: ${ASSESSMENT_PARTIAL_MIN:50}
+    passing-default: ${ASSESSMENT_PASSING_DEFAULT:70}
+  sandbox:
+    execution-url: ${CODE_SANDBOX_URL:}
+    timeout-seconds: ${CODE_SANDBOX_TIMEOUT_SECONDS:5}
+    memory-limit-mb: ${CODE_SANDBOX_MEMORY_MB:128}
+  knowledge:
+    stale-days: ${KNOWLEDGE_STALE_DAYS:21}

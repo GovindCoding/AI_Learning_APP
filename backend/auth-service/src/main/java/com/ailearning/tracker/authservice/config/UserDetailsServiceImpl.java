@@ -17,8 +17,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Override
     @Transactional
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User Not Found with username: " + username));
+        String identifier = username == null ? "" : username.trim();
+        User user = userRepository.findByUsername(identifier)
+                .or(() -> userRepository.findByEmailIgnoreCase(identifier))
+                .orElseThrow(() -> new UsernameNotFoundException("User Not Found with email or username: " + identifier));
 
         return UserDetailsImpl.build(user);
     }

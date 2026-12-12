@@ -1,10 +1,12 @@
 import { Injectable, signal, inject, PLATFORM_ID, effect, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { LearningNode, Tool, NewsArticle, DailyLog, Quiz } from '../types';
+import { LearningNode, Tool, NewsArticle, DailyLog, Quiz, LearningModule, LearningPlan, LearningProgressItem, LearningProfile } from '../types';
 import { defaultRoadmapNodes, mockTools, mockNews, mockDailyLogs, mockQuizzes } from '../utils/mock-data';
+import { SEED_CURRICULUM_MODULES } from '../utils/curriculum-data';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
-const API_BASE_URL = 'http://localhost:8080/api/v1';
+const API_BASE_URL = environment.apiBaseUrl;
 
 @Injectable({
   providedIn: 'root'
@@ -20,6 +22,9 @@ export class LearningService {
   readonly favorites = signal<number[]>([]);
   readonly bookmarkedNews = signal<number[]>([]);
   readonly loading = signal<boolean>(true);
+  readonly curriculumModules = signal<LearningModule[]>(SEED_CURRICULUM_MODULES);
+  readonly learningPlan = signal<LearningPlan | null>(null);
+  readonly moduleProgress = signal<LearningProgressItem[]>([]);
 
   constructor() {
     this.initLearningData();
@@ -82,13 +87,15 @@ export class LearningService {
       const token = localStorage.getItem('ai_token');
       const headers = { 'Authorization': `Bearer ${token}` };
 
-      // Fetch Roadmap
-      const rRes = await fetch(`${API_BASE_URL}/learning/roadmap?userId=${userId}`, { headers });
-      if (rRes.ok) {
-        const rData = await rRes.json();
-        if (rData && rData.nodes) {
-          this.nodes.set(rData.nodes);
-          localStorage.setItem('ai_nodes', JSON.stringify(rData.nodes));
+      // Fetch Roadmap only for authenticated users (skip for Guest id=0)
+      if (userId > 0 && token) {
+        const rRes = await fetch(`${API_BASE_URL}/learning/roadmap?userId=${userId}`, { headers });
+        if (rRes.ok) {
+          const rData = await rRes.json();
+          if (rData && rData.nodes) {
+            this.nodes.set(rData.nodes);
+            localStorage.setItem('ai_nodes', JSON.stringify(rData.nodes));
+          }
         }
       }
 
@@ -126,6 +133,8 @@ export class LearningService {
         const logsData = await logsRes.json();
         this.dailyLogs.set(logsData);
       }
+
+      await this.fetchCurriculumAndPlan(userId);
     } catch (e) {
       console.warn('Backend server is offline, continuing in simulation mode.', e);
     }
@@ -156,6 +165,80 @@ export class LearningService {
     }
 
     // Simulation
+    const skillLower = (answers.skillLevel || answers.currentLevel || '').toLowerCase();
+    if (skillLower.includes('absolute')) {
+      const sixPhaseNodes: LearningNode[] = [
+        {
+          id: 1,
+          roadmapId: 1,
+          title: 'Phase 1: AI Fundamentals',
+          description: 'What is AI, history & evolution, AI vs ML vs Deep Learning, Generative AI, and core terminology.',
+          difficulty: 'beginner',
+          durationHours: 4,
+          status: 'NOT_STARTED',
+          sequenceOrder: 1
+        },
+        {
+          id: 2,
+          roadmapId: 1,
+          title: 'Phase 2: Understanding Generative AI',
+          description: 'What are LLMs, tokens, context windows, parameters, training vs fine-tuning vs inference, embeddings & transformers.',
+          difficulty: 'beginner',
+          durationHours: 5,
+          status: 'NOT_STARTED',
+          sequenceOrder: 2,
+          parentNodeId: 1
+        },
+        {
+          id: 3,
+          roadmapId: 1,
+          title: 'Phase 3: Prompt Engineering',
+          description: 'System/user/assistant instructions, zero-shot and few-shot prompting, structured outputs, and prompt evaluation.',
+          difficulty: 'beginner',
+          durationHours: 6,
+          status: 'NOT_STARTED',
+          sequenceOrder: 3,
+          parentNodeId: 2
+        },
+        {
+          id: 4,
+          roadmapId: 1,
+          title: 'Phase 4: AI Development Tools',
+          description: 'GitHub Copilot, Ollama & local LLMs, AI APIs, Markdown documentation, and open-source AI models.',
+          difficulty: 'beginner',
+          durationHours: 6,
+          status: 'NOT_STARTED',
+          sequenceOrder: 4,
+          parentNodeId: 3
+        },
+        {
+          id: 5,
+          roadmapId: 1,
+          title: 'Phase 5: LLM Application Development',
+          description: 'LLM app architecture, API integrations, embeddings, vector databases, RAG apps, and LangChain foundations.',
+          difficulty: 'intermediate',
+          durationHours: 10,
+          status: 'NOT_STARTED',
+          sequenceOrder: 5,
+          parentNodeId: 4
+        },
+        {
+          id: 6,
+          roadmapId: 1,
+          title: 'Phase 6: AI Agents',
+          description: 'Agent architecture, tools & function calling, memory & planning, workflows, and multi-agent systems.',
+          difficulty: 'advanced',
+          durationHours: 12,
+          status: 'NOT_STARTED',
+          sequenceOrder: 6,
+          parentNodeId: 5
+        }
+      ];
+      this.nodes.set(sixPhaseNodes);
+      localStorage.setItem('ai_nodes', JSON.stringify(sixPhaseNodes));
+      return;
+    }
+
     const simulatedNodes: LearningNode[] = [
       {
         id: 1,
@@ -716,5 +799,203 @@ export class LearningService {
       weeklyDistribution,
       aiReadinessScore
     };
+  }
+
+  async fetchCurriculumAndPlan(userId: number): Promise<void> {
+    const token = isPlatformBrowser(this.platformId) ? localStorage.getItem('ai_token') : null;
+    const headers: HeadersInit = token ? { 'Authorization': `Bearer ${token}` } : {};
+
+    try {
+      const mRes = await fetch(`${API_BASE_URL}/learning-modules${userId > 0 ? `?userId=${userId}` : ''}`, { headers });
+      if (mRes.ok) {
+        const mods = (await mRes.json()) as LearningModule[];
+        if (Array.isArray(mods) && mods.length > 0) {
+          this.curriculumModules.set(mods);
+        }
+      }
+    } catch {
+      // Retain seeded modules locally
+    }
+
+    if (userId <= 0) return;
+
+    try {
+      const [planRes, progRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/learning-plans/me?userId=${userId}`, { headers }),
+        fetch(`${API_BASE_URL}/learning-progress/me?userId=${userId}`, { headers })
+      ]);
+      if (planRes.ok) {
+        const planData = await planRes.json();
+        if (planData?.plan) {
+          this.learningPlan.set(planData.plan);
+          if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem(`ai_learning_plan_${userId}`, JSON.stringify(planData.plan));
+          }
+        }
+      }
+      if (progRes.ok) {
+        const progData = await progRes.json();
+        if (Array.isArray(progData?.items)) {
+          this.moduleProgress.set(progData.items);
+          if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem(`ai_module_progress_${userId}`, JSON.stringify(progData.items));
+          }
+        }
+      }
+      return;
+    } catch {
+      // Offline fallback below
+    }
+
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        const savedPlan = localStorage.getItem(`ai_learning_plan_${userId}`);
+        if (savedPlan) this.learningPlan.set(JSON.parse(savedPlan));
+        const savedProg = localStorage.getItem(`ai_module_progress_${userId}`);
+        if (savedProg) this.moduleProgress.set(JSON.parse(savedProg));
+      } catch {
+        // Ignore parse failures
+      }
+    }
+  }
+
+  async generatePersonalizedPlan(profile: LearningProfile, selectedInterests: string[]): Promise<LearningPlan | null> {
+    const user = this.authService.user();
+    if (!user || user.id <= 0) return null;
+
+    const payload = {
+      userId: user.id,
+      currentLevel: profile.currentLevel,
+      dailyAvailability: profile.dailyAvailability,
+      preferredSchedule: profile.preferredSchedule,
+      selectedInterests,
+      learningObjectives: profile.learningObjectives
+    };
+
+    try {
+      const token = localStorage.getItem('ai_token');
+      const res = await fetch(`${API_BASE_URL}/learning-plans/generate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.plan) {
+          this.learningPlan.set(data.plan);
+          if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem(`ai_learning_plan_${user.id}`, JSON.stringify(data.plan));
+          }
+          await this.fetchCurriculumAndPlan(user.id);
+          return data.plan;
+        }
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    const startDate = new Date();
+    const weeks = profile.currentLevel.toLowerCase().includes('absolute') ? 12 : 8;
+    const targetDate = new Date(startDate.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+    const localPlan: LearningPlan = {
+      id: Date.now(),
+      userId: user.id,
+      title: profile.currentLevel.toLowerCase().includes('absolute')
+        ? 'Zero-to-Beginner 6-Phase AI Mastery Plan'
+        : 'Personalized AI Engineering Learning Plan',
+      description: `Personalized 6-phase AI learning plan focused on ${profile.learningObjectives.join(', ') || 'Understand AI from scratch'}. Paced for ${profile.dailyAvailability} (${profile.preferredSchedule}).`,
+      currentLevel: profile.currentLevel,
+      dailyAvailability: profile.dailyAvailability,
+      preferredSchedule: profile.preferredSchedule,
+      selectedInterests: selectedInterests.join(', '),
+      startDate: startDate.toISOString().split('T')[0],
+      targetCompletionDate: targetDate.toISOString().split('T')[0],
+      status: 'ACTIVE'
+    };
+    this.learningPlan.set(localPlan);
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.setItem(`ai_learning_plan_${user.id}`, JSON.stringify(localPlan));
+    }
+    return localPlan;
+  }
+
+  async updateModuleProgress(
+    moduleId: number,
+    status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED',
+    progressPercentage: number
+  ): Promise<{ success: boolean; paymentRequired?: boolean; message: string }> {
+    const user = this.authService.user();
+    if (!user || user.id <= 0) {
+      return { success: false, message: 'Please sign in to track module progress.' };
+    }
+
+    const mod = this.curriculumModules().find(m => m.id === moduleId);
+    if (!mod) return { success: false, message: 'Module not found.' };
+
+    if (mod.accessType !== 'FREE' && !mod.unlocked) {
+      return {
+        success: false,
+        paymentRequired: mod.accessType !== 'COMING_SOON',
+        message: mod.accessType === 'COMING_SOON'
+          ? 'This module is coming soon.'
+          : 'Enrollment & payment gateway integration required to unlock paid modules.'
+      };
+    }
+
+    try {
+      const token = localStorage.getItem('ai_token');
+      const res = await fetch(`${API_BASE_URL}/learning-progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ userId: user.id, moduleId, status, progressPercentage })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        await this.fetchCurriculumAndPlan(user.id);
+        if (status === 'COMPLETED') {
+          await this.authService.gainXp(150);
+        }
+        return { success: true, message: 'Progress saved!' };
+      }
+      if (res.status === 402 || res.status === 403) {
+        return { success: false, paymentRequired: true, message: data.message || 'Paid enrollment required.' };
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    const nowIso = new Date().toISOString();
+    const existingList = [...this.moduleProgress()];
+    const idx = existingList.findIndex(p => p.module.id === moduleId);
+    const prevStatus = idx !== -1 ? existingList[idx].status : 'NOT_STARTED';
+    const nextItem: LearningProgressItem = {
+      id: idx !== -1 ? existingList[idx].id : Date.now(),
+      userId: user.id,
+      module: mod,
+      status,
+      progressPercentage: status === 'COMPLETED' ? 100 : Math.max(0, Math.min(100, progressPercentage)),
+      startedAt: idx !== -1 && existingList[idx].startedAt ? existingList[idx].startedAt : nowIso,
+      completedAt: status === 'COMPLETED' ? nowIso : undefined,
+      lastAccessedAt: nowIso
+    };
+    if (idx !== -1) {
+      existingList[idx] = nextItem;
+    } else {
+      existingList.unshift(nextItem);
+    }
+    this.moduleProgress.set(existingList);
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.setItem(`ai_module_progress_${user.id}`, JSON.stringify(existingList));
+    }
+    if (status === 'COMPLETED' && prevStatus !== 'COMPLETED') {
+      await this.authService.gainXp(150);
+    }
+    return { success: true, message: 'Progress updated!' };
   }
 }

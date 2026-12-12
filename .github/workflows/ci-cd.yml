@@ -444,7 +444,7 @@ jobs:
           done
 
           if [ -d k8s ]; then
-            cp k8s/*.yaml package-staging/deployment/kubernetes/ 2>/dev/null || true
+            cp -r k8s/* package-staging/deployment/kubernetes/ 2>/dev/null || true
           fi
 
           # Stage Documentation

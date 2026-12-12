@@ -36,11 +36,17 @@ public class RoadmapController {
     @PostMapping("/roadmap/generate")
     public ResponseEntity<?> generateRoadmap(@RequestBody Map<String, Object> payload) {
         Long userId = Long.valueOf(payload.get("userId").toString());
-        String skillLevel = payload.get("skillLevel").toString();
-        String background = payload.get("background").toString();
-        String goal = payload.get("goal").toString();
-        Double hoursPerDay = Double.valueOf(payload.get("hoursPerDay").toString());
-        String learningStyle = payload.get("learningStyle").toString();
+        String skillLevel = String.valueOf(payload.getOrDefault("skillLevel",
+                payload.getOrDefault("currentLevel", "Absolute Beginner")));
+        String background = String.valueOf(payload.getOrDefault("background",
+                payload.getOrDefault("programmingExperience", "None")));
+        String goal = String.valueOf(payload.getOrDefault("goal",
+                payload.getOrDefault("learningGoal", "Understand AI from scratch")));
+        Double hoursPerDay = payload.get("hoursPerDay") != null
+                ? Double.valueOf(payload.get("hoursPerDay").toString())
+                : 1.0;
+        String learningStyle = String.valueOf(payload.getOrDefault("learningStyle",
+                payload.getOrDefault("preferredLearningStyle", "Mixed")));
 
         Roadmap roadmap = roadmapService.generateRoadmap(userId, skillLevel, background, goal, hoursPerDay, learningStyle);
         return ResponseEntity.ok(roadmap);

@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AuthService } from '../../services/auth.service';
 import { LearningService } from '../../services/learning.service';
 import { GlassCardComponent } from '../../components/glass-card/glass-card.component';
 import { IconComponent } from '../../components/icon/icon.component';
-import { Quiz, LearningNode } from '../../types';
+import { Quiz, LearningModule } from '../../types';
 
 @Component({
   selector: 'app-learning-modules',
@@ -13,28 +14,245 @@ import { Quiz, LearningNode } from '../../types';
     <div class="space-y-8 animate-in fade-in duration-300">
       
       <!-- Page Tabs -->
-      <div class="flex border-b border-borderBg-light dark:border-borderBg-dark">
+      <div class="flex border-b border-borderBg-light dark:border-borderBg-dark overflow-x-auto">
+        <button
+          (click)="setActiveTab('curriculum')"
+          [class]="'flex items-center space-x-2 pb-3 sm:pb-4 px-4 sm:px-6 border-b-2 font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-300 ' + 
+            (activeTab === 'curriculum'
+              ? 'border-neon-cyan text-neon-cyan'
+              : 'border-transparent text-slate-400 hover:text-slate-200')"
+        >
+          <app-icon name="book-open" className="w-4 h-4 sm:w-4.5 sm:h-4.5"></app-icon>
+          <span>6-Phase Curriculum Modules</span>
+        </button>
         <button
           (click)="setActiveTab('quizzes')"
-          [class]="'flex items-center space-x-2 pb-4 px-6 border-b-2 font-bold text-sm transition-all duration-300 ' + 
+          [class]="'flex items-center space-x-2 pb-3 sm:pb-4 px-4 sm:px-6 border-b-2 font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-300 ' + 
             (activeTab === 'quizzes'
               ? 'border-neon-cyan text-neon-cyan'
               : 'border-transparent text-slate-400 hover:text-slate-200')"
         >
-          <app-icon name="help-circle" className="w-4.5 h-4.5"></app-icon>
+          <app-icon name="help-circle" className="w-4 h-4 sm:w-4.5 sm:h-4.5"></app-icon>
           <span>Interactive Quizzes</span>
         </button>
         <button
           (click)="setActiveTab('flashcards')"
-          [class]="'flex items-center space-x-2 pb-4 px-6 border-b-2 font-bold text-sm transition-all duration-300 ' + 
+          [class]="'flex items-center space-x-2 pb-3 sm:pb-4 px-4 sm:px-6 border-b-2 font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-300 ' + 
             (activeTab === 'flashcards'
               ? 'border-neon-cyan text-neon-cyan'
               : 'border-transparent text-slate-400 hover:text-slate-200')"
         >
-          <app-icon name="layers" className="w-4.5 h-4.5"></app-icon>
+          <app-icon name="layers" className="w-4 h-4 sm:w-4.5 sm:h-4.5"></app-icon>
           <span>Study Flashcards</span>
         </button>
       </div>
+
+      <!-- CURRICULUM MODULES SECTION -->
+      @if (activeTab === 'curriculum') {
+        <div class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">AI Learning Modules (Zero to Agentic AI)</h2>
+              <p class="text-xs text-slate-400">Browse Free &amp; Paid tracks across all 6 phases. Complete prerequisites in sequence.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              @for (filter of accessFilters; track filter.value) {
+                <button
+                  type="button"
+                  (click)="accessFilter = filter.value"
+                  [class]="'px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ' +
+                    (accessFilter === filter.value
+                      ? 'bg-neon-cyan/15 border-neon-cyan text-neon-cyan'
+                      : 'border-borderBg-light dark:border-borderBg-dark text-slate-400 hover:border-slate-500')"
+                >
+                  {{ filter.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (moduleNotice) {
+            <div class="p-3 rounded-xl bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan text-xs font-semibold">
+              {{ moduleNotice }}
+            </div>
+          }
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            @for (mod of filteredCurriculumModules; track mod.id) {
+              <app-glass-card customClass="flex flex-col justify-between border border-borderBg-light dark:border-borderBg-dark hover:border-neon-cyan/35 transition-all h-full">
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold text-neon-violet uppercase tracking-wider truncate">
+                      {{ mod.phaseName }}
+                    </span>
+                    <span
+                      [class]="'text-[10px] font-extrabold px-2.5 py-0.5 rounded-md border shrink-0 ' + getAccessBadgeClass(mod.accessType)"
+                    >
+                      {{ formatAccessLabel(mod.accessType) }}
+                    </span>
+                  </div>
+
+                  <h3 class="font-bold text-base leading-snug">{{ mod.title }}</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3">
+                    {{ mod.description }}
+                  </p>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+                    <span>{{ mod.estimatedDuration }}</span>
+                    <span class="text-neon-cyan font-semibold">{{ mod.difficultyLevel.replace('_', ' ') }}</span>
+                  </div>
+
+                  @if (getModuleProgress(mod.id); as prog) {
+                    <div class="space-y-1">
+                      <div class="flex justify-between text-[10px] font-semibold">
+                        <span class="text-slate-400">{{ prog.status.replace('_', ' ') }}</span>
+                        <span class="text-neon-emerald">{{ prog.progressPercentage }}%</span>
+                      </div>
+                      <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full bg-neon-emerald rounded-full" [style.width.%]="prog.progressPercentage"></div>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  (click)="openModuleModal(mod)"
+                  class="mt-5 w-full flex items-center justify-center space-x-1.5 py-2.5 rounded-xl border border-borderBg-light dark:border-borderBg-dark hover:border-neon-cyan/40 text-xs font-semibold hover:text-neon-cyan transition-all"
+                >
+                  @if (isModuleLocked(mod)) {
+                    <app-icon name="lock" className="w-3.5 h-3.5 text-amber-400"></app-icon>
+                    <span>{{ mod.accessType === 'COMING_SOON' ? 'Preview Syllabus' : 'View Access Requirements' }}</span>
+                  } @else {
+                    <span>Open Module &amp; Exercises</span>
+                    <app-icon name="arrow-right" className="w-3.5 h-3.5"></app-icon>
+                  }
+                </button>
+              </app-glass-card>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- MODULE DETAIL MODAL -->
+      @if (selectedModule) {
+        <div class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <app-glass-card customClass="w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5 border border-borderBg-light dark:border-borderBg-dark">
+            <div class="flex items-start justify-between gap-4 border-b border-borderBg-light dark:border-borderBg-dark pb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-[11px] font-bold text-neon-violet">{{ selectedModule.phaseName }}</span>
+                  <span [class]="'text-[10px] font-extrabold px-2 py-0.5 rounded border ' + getAccessBadgeClass(selectedModule.accessType)">
+                    {{ formatAccessLabel(selectedModule.accessType) }}
+                  </span>
+                </div>
+                <h3 class="text-xl font-bold">{{ selectedModule.title }}</h3>
+              </div>
+              <button
+                type="button"
+                (click)="selectedModule = null"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-neon-cyan"
+              >
+                <app-icon name="x" className="w-5 h-5"></app-icon>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-100/70 dark:bg-slate-900/50 border border-borderBg-light dark:border-borderBg-dark">
+                <span class="text-slate-400 block font-semibold">Estimated Duration</span>
+                <span class="font-bold">{{ selectedModule.estimatedDuration }}</span>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-100/70 dark:bg-slate-900/50 border border-borderBg-light dark:border-borderBg-dark">
+                <span class="text-slate-400 block font-semibold">Prerequisites</span>
+                <span class="font-bold">{{ selectedModule.prerequisites || 'None' }}</span>
+              </div>
+            </div>
+
+            @if (selectedModule.learningObjectives) {
+              <div class="space-y-1">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Learning Objectives</h4>
+                <p class="text-xs text-slate-400 leading-relaxed">{{ selectedModule.learningObjectives }}</p>
+              </div>
+            }
+
+            @if (selectedModule.subtopics) {
+              <div class="space-y-1">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-neon-violet">Topics &amp; Subtopics</h4>
+                <p class="text-xs text-slate-400 leading-relaxed">{{ selectedModule.subtopics }}</p>
+              </div>
+            }
+
+            @if (isModuleLocked(selectedModule)) {
+              <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2 text-xs">
+                <div class="font-bold text-amber-400 flex items-center gap-2">
+                  <app-icon name="lock" className="w-4 h-4"></app-icon>
+                  <span>
+                    {{ selectedModule.accessType === 'COMING_SOON'
+                      ? 'Coming Soon'
+                      : 'Enrollment & Payment Gateway Integration Required' }}
+                  </span>
+                </div>
+                <p class="text-slate-300 leading-relaxed">
+                  {{ selectedModule.accessType === 'COMING_SOON'
+                    ? 'This upcoming curriculum track is currently in preparation and will unlock automatically when released.'
+                    : 'Paid and Premium module content is protected until enrollment is completed. Configure a payment gateway integration (e.g. Stripe Checkout or Razorpay) connected to module_enrollments to grant access.' }}
+                </p>
+              </div>
+            } @else {
+              @if (selectedModule.markdownContent) {
+                <div class="space-y-1.5">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-neon-emerald">Markdown Documentation &amp; Reading</h4>
+                  <pre class="p-3.5 rounded-xl bg-slate-950/90 text-slate-200 text-xs whitespace-pre-wrap font-mono border border-slate-800">{{ selectedModule.markdownContent }}</pre>
+                </div>
+              }
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                @if (selectedModule.practicalExercises) {
+                  <div class="p-3 rounded-xl bg-neon-cyan/5 border border-neon-cyan/20">
+                    <div class="font-bold text-neon-cyan mb-1">Practical Exercise</div>
+                    <p class="text-slate-400">{{ selectedModule.practicalExercises }}</p>
+                  </div>
+                }
+                @if (selectedModule.handsOnAssignments) {
+                  <div class="p-3 rounded-xl bg-neon-violet/5 border border-neon-violet/20">
+                    <div class="font-bold text-neon-violet mb-1">Hands-on Assignment</div>
+                    <p class="text-slate-400">{{ selectedModule.handsOnAssignments }}</p>
+                  </div>
+                }
+                @if (selectedModule.miniProject) {
+                  <div class="p-3 rounded-xl bg-neon-emerald/5 border border-neon-emerald/20">
+                    <div class="font-bold text-neon-emerald mb-1">Mini-Project</div>
+                    <p class="text-slate-400">{{ selectedModule.miniProject }}</p>
+                  </div>
+                }
+                @if (selectedModule.assessmentSummary) {
+                  <div class="p-3 rounded-xl bg-slate-100/70 dark:bg-slate-900/50 border border-borderBg-light dark:border-borderBg-dark">
+                    <div class="font-bold text-slate-300 mb-1">Knowledge Assessment</div>
+                    <p class="text-slate-400">{{ selectedModule.assessmentSummary }}</p>
+                  </div>
+                }
+              </div>
+
+              <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-borderBg-light dark:border-borderBg-dark">
+                <button
+                  type="button"
+                  (click)="markModuleProgress(selectedModule.id, 'IN_PROGRESS', 50)"
+                  class="px-4 py-2 rounded-xl border border-neon-cyan/40 text-neon-cyan text-xs font-semibold hover:bg-neon-cyan/10"
+                >
+                  Mark In Progress (50%)
+                </button>
+                <button
+                  type="button"
+                  (click)="markModuleProgress(selectedModule.id, 'COMPLETED', 100)"
+                  class="px-4 py-2 rounded-xl bg-gradient-to-r from-neon-emerald to-neon-cyan text-white text-xs font-semibold shadow-neon-cyan"
+                >
+                  Complete Module (+150 XP)
+                </button>
+              </div>
+            }
+          </app-glass-card>
+        </div>
+      }
 
       <!-- QUIZ SECTION -->
       @if (activeTab === 'quizzes') {
@@ -221,37 +439,37 @@ import { Quiz, LearningNode } from '../../types';
           <!-- Flipped Card Component -->
           <div 
             (click)="isFlipped = !isFlipped"
-            class="w-full h-80 cursor-pointer relative perspective-1000 group"
+            class="w-full h-72 sm:h-80 cursor-pointer relative perspective-1000 group"
           >
             <!-- Inner Flip Wrapper -->
             <div [class]="'w-full h-full duration-500 transform-style-3d relative ' + (isFlipped ? 'rotate-y-180' : '')">
               
               <!-- CARD FRONT -->
-              <div class="absolute inset-0 backface-hidden glass-panel rounded-3xl border border-borderBg-light dark:border-borderBg-dark p-8 flex flex-col justify-between items-center text-center shadow-2xl">
+              <div class="absolute inset-0 backface-hidden glass-panel rounded-3xl border border-borderBg-light dark:border-borderBg-dark p-5 sm:p-8 flex flex-col justify-between items-center text-center shadow-2xl">
                 <div class="w-12 h-12 rounded-2xl bg-neon-cyan/15 flex items-center justify-center text-neon-cyan border border-neon-cyan/25">
                   <app-icon name="book-open" className="w-6 h-6"></app-icon>
                 </div>
                 <div class="space-y-2">
                   <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400">Term Definition</span>
-                  <h3 class="text-2xl font-extrabold text-slate-800 dark:text-white tracking-wide">
+                  <h3 class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-white tracking-wide">
                     {{ flashcards[currentFlashcardIndex].term }}
                   </h3>
                 </div>
                 <span class="text-[10px] text-slate-500 font-bold group-hover:text-neon-cyan transition-colors">
-                  Click card to reveal definition
+                  Tap card to reveal definition
                 </span>
               </div>
 
               <!-- CARD BACK -->
-              <div class="absolute inset-0 backface-hidden rotate-y-180 glass-panel rounded-3xl border border-neon-violet/30 p-8 flex flex-col justify-between items-center text-center shadow-2xl bg-gradient-to-br from-neon-violet/5 via-transparent to-transparent">
+              <div class="absolute inset-0 backface-hidden rotate-y-180 glass-panel rounded-3xl border border-neon-violet/30 p-5 sm:p-8 flex flex-col justify-between items-center text-center shadow-2xl bg-gradient-to-br from-neon-violet/5 via-transparent to-transparent">
                 <div class="w-12 h-12 rounded-2xl bg-neon-violet/15 flex items-center justify-center text-neon-violet border border-neon-violet/25">
                   <app-icon name="award" className="w-6 h-6 animate-pulse"></app-icon>
                 </div>
-                <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300 font-medium px-4">
+                <p class="text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 font-medium px-2 sm:px-4">
                   {{ flashcards[currentFlashcardIndex].definition }}
                 </p>
                 <span class="text-[10px] text-slate-500 font-bold">
-                  Click card to flip back
+                  Tap card to flip back
                 </span>
               </div>
 
@@ -283,10 +501,23 @@ import { Quiz, LearningNode } from '../../types';
     </div>
   `
 })
-export class LearningModulesComponent {
+export class LearningModulesComponent implements OnInit {
   learningService = inject(LearningService);
+  authService = inject(AuthService);
 
-  activeTab: 'quizzes' | 'flashcards' = 'quizzes';
+  activeTab: 'curriculum' | 'quizzes' | 'flashcards' = 'curriculum';
+  accessFilter: string = 'ALL';
+  selectedModule: LearningModule | null = null;
+  moduleNotice: string = '';
+
+  readonly accessFilters = [
+    { label: 'All', value: 'ALL' },
+    { label: 'FREE', value: 'FREE' },
+    { label: 'PAID', value: 'PAID' },
+    { label: 'PREMIUM', value: 'PREMIUM' },
+    { label: 'COMING SOON', value: 'COMING_SOON' }
+  ];
+
   selectedNodeId: number | null = null;
   quizQuestions: Quiz[] = [];
   currentQuestionIndex: number = 0;
@@ -306,15 +537,70 @@ export class LearningModulesComponent {
 
   round = Math.round;
 
+  async ngOnInit(): Promise<void> {
+    const user = this.authService.user();
+    if (user && user.id > 0) {
+      await this.learningService.fetchCurriculumAndPlan(user.id);
+    }
+  }
+
+  get filteredCurriculumModules(): LearningModule[] {
+    const all = this.learningService.curriculumModules();
+    if (this.accessFilter === 'ALL') return all;
+    return all.filter(m => m.accessType === this.accessFilter);
+  }
+
+  getModuleProgress(moduleId: number) {
+    return this.learningService.moduleProgress().find(p => p.module.id === moduleId);
+  }
+
+  isModuleLocked(mod: LearningModule): boolean {
+    if (mod.accessType === 'FREE') return false;
+    return !mod.unlocked;
+  }
+
+  formatAccessLabel(accessType: string): string {
+    return (accessType || 'FREE').replace('_', ' ');
+  }
+
+  getAccessBadgeClass(accessType: string): string {
+    switch (accessType) {
+      case 'FREE':
+        return 'bg-neon-emerald/15 text-neon-emerald border-neon-emerald/30';
+      case 'PAID':
+        return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+      case 'PREMIUM':
+        return 'bg-neon-violet/15 text-neon-violet border-neon-violet/30';
+      default:
+        return 'bg-slate-500/15 text-slate-400 border-slate-500/30';
+    }
+  }
+
+  openModuleModal(mod: LearningModule): void {
+    this.selectedModule = mod;
+    if (!this.isModuleLocked(mod) && !this.getModuleProgress(mod.id)) {
+      void this.learningService.updateModuleProgress(mod.id, 'IN_PROGRESS', 10);
+    }
+  }
+
+  async markModuleProgress(moduleId: number, status: 'IN_PROGRESS' | 'COMPLETED', pct: number): Promise<void> {
+    const res = await this.learningService.updateModuleProgress(moduleId, status, pct);
+    this.moduleNotice = res.message;
+    if (res.success && status === 'COMPLETED') {
+      this.selectedModule = null;
+    }
+    setTimeout(() => { this.moduleNotice = ''; }, 3500);
+  }
+
   get currentQuestion(): Quiz {
     return this.quizQuestions[this.currentQuestionIndex];
   }
 
-  setActiveTab(tab: 'quizzes' | 'flashcards'): void {
+  setActiveTab(tab: 'curriculum' | 'quizzes' | 'flashcards'): void {
     this.activeTab = tab;
     if (tab === 'quizzes') {
       this.selectedNodeId = null;
-    } else {
+    } else if (tab === 'flashcards') {
       this.isFlipped = false;
     }
   }

@@ -1,0 +1,24 @@
+# Production uses managed Amazon RDS for MySQL (Multi-AZ), not an in-cluster MySQL pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-db
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-db
+$patch: delete
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+$patch: delete
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-init-scripts
+$patch: delete

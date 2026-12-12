@@ -7,7 +7,7 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <div
-      [class]="'glass-panel rounded-2xl p-6 transition-all duration-300 ' + (hoverGlow ? 'hover:border-neon-cyan/20 hover:shadow-glass-hover ' : '') + customClass"
+      [class]="'glass-panel rounded-2xl p-4 sm:p-6 transition-all duration-300 ' + (hoverGlow ? 'hover:border-neon-cyan/20 hover:shadow-glass-hover ' : '') + customClass"
     >
       <ng-content></ng-content>
     </div>

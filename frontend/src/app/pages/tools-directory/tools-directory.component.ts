@@ -16,7 +16,7 @@ import { Tool } from '../../types';
       <!-- Top Search & Filter Bar -->
       <app-glass-card customClass="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <!-- Search -->
-        <div class="relative flex-1 max-w-md">
+        <div class="relative flex-1 w-full md:max-w-md">
           <app-icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></app-icon>
           <input
             type="text"
@@ -29,7 +29,7 @@ import { Tool } from '../../types';
         <!-- Favorite toggle -->
         <button
           (click)="showOnlyFavs = !showOnlyFavs"
-          [class]="'flex items-center space-x-2 px-4 py-2 rounded-xl border text-sm font-semibold transition-all duration-300 ' + 
+          [class]="'w-full md:w-auto flex items-center justify-center space-x-2 px-4 py-2 rounded-xl border text-sm font-semibold transition-all duration-300 ' + 
             (showOnlyFavs 
               ? 'bg-rose-500/10 border-rose-500 text-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.15)]' 
               : 'border-borderBg-light dark:border-borderBg-dark hover:border-rose-500/30 hover:text-rose-500')"

@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ai-learning-test
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: ai-tracker-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=test
+      - SPRING_JPA_SHOW_SQL=false
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - MYSQL_HOST=mysql-db
+      - MYSQL_USE_SSL=false
+      - CORS_ALLOWED_ORIGIN_PATTERNS=https://test.ai-learning.example.com
+      - APP_FRONTEND_URL=https://test.ai-learning.example.com
+      - APP_MAIL_ENABLED=true
+      - APP_MAIL_FROM=no-reply@test.ai-learning.example.com
+      - SPRING_MAIL_HOST=email-smtp.us-east-1.amazonaws.com
+      - SPRING_MAIL_PORT=587
+      - PASSWORD_RESET_DEV_PREVIEW=false
+
+patches:
+  - path: patch-ingress.yaml
+  - path: patch-replicas.yaml
+
+images:
+  - name: ai-discovery-server
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/discovery-server
+    newTag: test-latest
+  - name: ai-gateway-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/gateway-service
+    newTag: test-latest
+  - name: ai-auth-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/auth-service
+    newTag: test-latest
+  - name: ai-learning-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/learning-service
+    newTag: test-latest
+  - name: ai-tools-news-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/tools-news-service
+    newTag: test-latest
+  - name: ai-social-image-service
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/social-image-service
+    newTag: test-latest
+  - name: ai-frontend-ui
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/ai-learning/frontend
+    newTag: test-latest

@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ai-learning-ingress
+  annotations:
+    alb.ingress.kubernetes.io/group.name: ai-learning-prod
+    alb.ingress.kubernetes.io/load-balancer-name: ai-learning-prod-alb
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    # Set your ACM certificate ARN and AWS WAFv2 WebACL ARN before applying to prod:
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:<AWS_REGION>:<AWS_ACCOUNT_ID>:certificate/<CERT_ID>
+    # alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:<AWS_REGION>:<AWS_ACCOUNT_ID>:regional/webacl/<WAF_NAME>/<WAF_ID>
+spec:
+  rules:
+    - host: ai-learning.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

@@ -1,19 +1,26 @@
 package com.ailearning.tracker.authservice.controller;
 
 import com.ailearning.tracker.authservice.model.Badge;
+import com.ailearning.tracker.authservice.model.InterestCategory;
 import com.ailearning.tracker.authservice.model.User;
+import com.ailearning.tracker.authservice.model.UserInterest;
 import com.ailearning.tracker.authservice.payload.MessageResponse;
 import com.ailearning.tracker.authservice.payload.OnboardingRequest;
 import com.ailearning.tracker.authservice.repository.BadgeRepository;
+import com.ailearning.tracker.authservice.repository.InterestCategoryRepository;
+import com.ailearning.tracker.authservice.repository.UserInterestRepository;
 import com.ailearning.tracker.authservice.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -23,6 +30,12 @@ public class UserController {
 
     @Autowired
     BadgeRepository badgeRepository;
+
+    @Autowired
+    UserInterestRepository userInterestRepository;
+
+    @Autowired
+    InterestCategoryRepository interestCategoryRepository;
 
     private User getAuthenticatedUser() {
         Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -39,7 +52,56 @@ public class UserController {
     @GetMapping("/profile")
     public ResponseEntity<?> getUserProfile() {
         User user = getAuthenticatedUser();
+        List<InterestCategory> interests = userInterestRepository.findByUserId(user.getId())
+                .stream()
+                .map(UserInterest::getInterestCategory)
+                .collect(Collectors.toList());
+        user.setInterests(interests);
         return ResponseEntity.ok(user);
+    }
+
+    @GetMapping("/interests")
+    public ResponseEntity<List<InterestCategory>> getUserInterests() {
+        User user = getAuthenticatedUser();
+        List<InterestCategory> interests = userInterestRepository.findByUserId(user.getId())
+                .stream()
+                .map(UserInterest::getInterestCategory)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(interests);
+    }
+
+    @PutMapping("/interests")
+    @Transactional
+    public ResponseEntity<?> updateUserInterests(@RequestBody Map<String, List<Long>> payload) {
+        List<Long> interestIds = payload.get("interestIds");
+        if (interestIds == null || interestIds.isEmpty()) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Select at least one learning interest."));
+        }
+
+        User user = getAuthenticatedUser();
+        Set<Long> uniqueIds = new LinkedHashSet<>(interestIds);
+        List<InterestCategory> categories = interestCategoryRepository.findAllById(uniqueIds)
+                .stream()
+                .filter(c -> Boolean.TRUE.equals(c.getActive()))
+                .collect(Collectors.toList());
+
+        if (categories.isEmpty()) {
+            return ResponseEntity.badRequest().body(new MessageResponse("No valid active interests selected."));
+        }
+
+        userInterestRepository.deleteByUserId(user.getId());
+        userInterestRepository.flush();
+        for (InterestCategory category : categories) {
+            userInterestRepository.save(UserInterest.builder()
+                    .user(user)
+                    .interestCategory(category)
+                    .build());
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "interests", categories,
+                "message", "Learning interests updated successfully!"
+        ));
     }
 
     @PostMapping("/onboarding")

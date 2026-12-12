@@ -2,27 +2,53 @@
   <div class="min-h-screen bg-background-light dark:bg-background-dark flex items-center justify-center text-neon-cyan font-bold text-sm">
     <app-icon name="sparkles" className="w-6 h-6 animate-spin mr-2"></app-icon> Initializing AI Engines...
   </div>
-} @else if (!authService.user()) {
+} @else if (authService.showForgotPasswordPage()) {
+  <app-forgot-password></app-forgot-password>
+} @else if (authService.showLoginModal()) {
   <app-login></app-login>
-} @else if (!authService.user()?.onboardingDone) {
+} @else if (!authService.isGuest() && !authService.user()?.onboardingDone) {
   <app-onboarding></app-onboarding>
 } @else {
   <div class="min-h-screen bg-background-light dark:bg-background-dark font-sans relative overflow-x-hidden">
     
     <!-- Sidebar Navigation -->
-    <app-sidebar [activePage]="activePage" (activePageChange)="onPageChange($event)"></app-sidebar>
+    <app-sidebar
+      [activePage]="activePage"
+      [isOpen]="sidebarOpen"
+      (activePageChange)="onPageChange($event)"
+      (closeSidebar)="setSidebarOpen(false)"
+    ></app-sidebar>
 
-    <!-- Main container with fixed offsets -->
-    <div class="pl-64 min-h-screen flex flex-col">
+    <!-- Main container with responsive offsets -->
+    <div class="lg:pl-64 min-h-screen flex flex-col">
       
       <!-- Navbar -->
-      <app-navbar [pageTitle]="getPageTitle()"></app-navbar>
+      <app-navbar
+        [pageTitle]="getPageTitle()"
+        [sidebarOpen]="sidebarOpen"
+        (toggleSidebar)="toggleSidebar()"
+      ></app-navbar>
 
       <!-- Content Pane -->
-      <main class="flex-1 mt-20 p-8 overflow-y-auto radial-bg">
+      <main class="flex-1 mt-16 sm:mt-20 p-4 sm:p-6 lg:p-8 overflow-x-hidden radial-bg">
         @switch (activePage) {
           @case ('dashboard') {
             <app-dashboard (setActivePage)="onPageChange($event)"></app-dashboard>
+          }
+          @case ('learning-plan') {
+            <app-learning-plan-page (navigate)="onPageChange($event)"></app-learning-plan-page>
+          }
+          @case ('daily-learning') {
+            <app-daily-learning (navigate)="onPageChange($event)"></app-daily-learning>
+          }
+          @case ('mentor') {
+            <app-mentor></app-mentor>
+          }
+          @case ('assessments') {
+            <app-assessments (navigate)="onPageChange($event)"></app-assessments>
+          }
+          @case ('progress') {
+            <app-progress-page (navigate)="onPageChange($event)"></app-progress-page>
           }
           @case ('roadmap') {
             <app-roadmap (setActivePage)="onPageChange($event)"></app-roadmap>
@@ -52,7 +78,10 @@
             <app-settings></app-settings>
           }
           @case ('admin') {
-            <app-admin-panel></app-admin-panel>
+            <app-admin-panel (setActivePage)="onPageChange($event)"></app-admin-panel>
+          }
+          @case ('user-management') {
+            <app-user-management></app-user-management>
           }
           @default {
             <app-dashboard (setActivePage)="onPageChange($event)"></app-dashboard>
@@ -62,7 +91,7 @@
     </div>
 
     <!-- Floating Chatbot Assistant -->
-    <app-chatbot></app-chatbot>
+    <app-chatbot (openMentorPage)="onPageChange('mentor')"></app-chatbot>
 
   </div>
 }

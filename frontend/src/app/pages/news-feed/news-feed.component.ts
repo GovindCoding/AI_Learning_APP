@@ -5,6 +5,7 @@ import { LearningService } from '../../services/learning.service';
 import { GlassCardComponent } from '../../components/glass-card/glass-card.component';
 import { IconComponent } from '../../components/icon/icon.component';
 import { NewsArticle } from '../../types';
+import { environment } from '../../../environments/environment';
 
 interface ArticleReference {
   name: string;
@@ -19,10 +20,10 @@ interface ArticleReference {
     <div class="space-y-8 animate-in fade-in duration-300">
       
       <!-- Top Banner Dashboard Widget -->
-      <app-glass-card customClass="p-6 bg-gradient-to-r from-neon-cyan/5 to-neon-violet/5 border border-borderBg-light dark:border-borderBg-dark flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <app-glass-card customClass="p-4 sm:p-6 bg-gradient-to-r from-neon-cyan/5 to-neon-violet/5 border border-borderBg-light dark:border-borderBg-dark flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
         <div>
-          <div class="flex items-center gap-3">
-            <h2 class="text-2xl font-bold bg-gradient-to-r from-neon-cyan to-neon-violet bg-clip-text text-transparent">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h2 class="text-xl sm:text-2xl font-bold bg-gradient-to-r from-neon-cyan to-neon-violet bg-clip-text text-transparent">
               AI News & Announcements
             </h2>
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-bold text-neon-emerald tracking-wide animate-pulse">
@@ -35,7 +36,7 @@ interface ArticleReference {
           </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <button
             (click)="showOnlyBookmarks = !showOnlyBookmarks"
             [class]="'flex items-center space-x-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition-all duration-300 ' + 
@@ -59,44 +60,44 @@ interface ArticleReference {
       </app-glass-card>
 
       <!-- Dynamic Mini Stats Widget Row -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <app-glass-card customClass="p-4 flex items-center space-x-4">
-          <div class="p-2.5 bg-neon-cyan/10 border border-neon-cyan/20 rounded-xl text-neon-cyan">
-            <app-icon name="newspaper" className="w-5 h-5"></app-icon>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <app-glass-card customClass="p-3 sm:p-4 flex items-center space-x-3 sm:space-x-4">
+          <div class="p-2 sm:p-2.5 bg-neon-cyan/10 border border-neon-cyan/20 rounded-xl text-neon-cyan shrink-0">
+            <app-icon name="newspaper" className="w-4 h-4 sm:w-5 sm:h-5"></app-icon>
           </div>
-          <div>
-            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Ingested Items</span>
-            <span class="text-xl font-extrabold">{{ learningService.news().length }}</span>
-          </div>
-        </app-glass-card>
-
-        <app-glass-card customClass="p-4 flex items-center space-x-4">
-          <div class="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-500">
-            <app-icon name="flame" className="w-5 h-5 animate-pulse"></app-icon>
-          </div>
-          <div>
-            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Trending Stories</span>
-            <span class="text-xl font-extrabold">{{ trendingCount }}</span>
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider truncate">Ingested Items</span>
+            <span class="text-lg sm:text-xl font-extrabold">{{ learningService.news().length }}</span>
           </div>
         </app-glass-card>
 
-        <app-glass-card customClass="p-4 flex items-center space-x-4">
-          <div class="p-2.5 bg-neon-violet/10 border border-neon-violet/20 rounded-xl text-neon-violet">
-            <app-icon name="compass" className="w-5 h-5"></app-icon>
+        <app-glass-card customClass="p-3 sm:p-4 flex items-center space-x-3 sm:space-x-4">
+          <div class="p-2 sm:p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-500 shrink-0">
+            <app-icon name="flame" className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse"></app-icon>
           </div>
-          <div>
-            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Latest Hotspot</span>
-            <span class="text-xl font-extrabold truncate max-w-[120px] block">{{ latestHotspot }}</span>
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider truncate">Trending Stories</span>
+            <span class="text-lg sm:text-xl font-extrabold">{{ trendingCount }}</span>
           </div>
         </app-glass-card>
 
-        <app-glass-card customClass="p-4 flex items-center space-x-4">
-          <div class="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-neon-emerald">
-            <app-icon name="thumbs-up" className="w-5 h-5"></app-icon>
+        <app-glass-card customClass="p-3 sm:p-4 flex items-center space-x-3 sm:space-x-4">
+          <div class="p-2 sm:p-2.5 bg-neon-violet/10 border border-neon-violet/20 rounded-xl text-neon-violet shrink-0">
+            <app-icon name="compass" className="w-4 h-4 sm:w-5 sm:h-5"></app-icon>
           </div>
-          <div>
-            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Overall Sentiment</span>
-            <span class="text-xl font-extrabold">95% Positive</span>
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider truncate">Latest Hotspot</span>
+            <span class="text-lg sm:text-xl font-extrabold truncate block">{{ latestHotspot }}</span>
+          </div>
+        </app-glass-card>
+
+        <app-glass-card customClass="p-3 sm:p-4 flex items-center space-x-3 sm:space-x-4">
+          <div class="p-2 sm:p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-neon-emerald shrink-0">
+            <app-icon name="thumbs-up" className="w-4 h-4 sm:w-5 sm:h-5"></app-icon>
+          </div>
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider truncate">Overall Sentiment</span>
+            <span class="text-base sm:text-xl font-extrabold truncate block">95% Positive</span>
           </div>
         </app-glass-card>
       </div>
@@ -104,7 +105,7 @@ interface ArticleReference {
       <!-- Top Filters & Search Bar -->
       <app-glass-card customClass="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <!-- Search -->
-        <div class="relative flex-1 max-w-md">
+        <div class="relative flex-1 w-full md:max-w-md">
           <app-icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></app-icon>
           <input
             type="text"
@@ -513,7 +514,7 @@ export class NewsFeedComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
       try {
-        const es = new EventSource('http://localhost:8080/api/v1/news/stream');
+        const es = new EventSource(`${environment.apiBaseUrl}/news/stream`);
         es.addEventListener('NEW_ARTICLE', (e: MessageEvent) => {
           try {
             const article = JSON.parse(e.data) as NewsArticle;

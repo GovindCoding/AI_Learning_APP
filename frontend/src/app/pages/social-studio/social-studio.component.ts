@@ -320,7 +320,7 @@ import { IconComponent } from '../../components/icon/icon.component';
       <!-- 3. CALENDAR & DRAFTS TAB -->
       @if (activeTab === 'calendar') {
         <app-glass-card customClass="space-y-6">
-          <div class="flex items-center justify-between pb-3 border-b border-borderBg-light dark:border-borderBg-dark">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderBg-light dark:border-borderBg-dark">
             <h3 class="font-bold text-base flex items-center gap-2">
               <app-icon name="calendar" className="w-5 h-5 text-neon-cyan"></app-icon> Content Pipeline & Scheduled Posts
             </h3>
@@ -364,7 +364,7 @@ import { IconComponent } from '../../components/icon/icon.component';
       <!-- 4. SOCIAL ANALYTICS TAB -->
       @if (activeTab === 'analytics') {
         <div class="space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             <app-glass-card customClass="space-y-1">
               <span class="text-xs text-slate-400">Total Generated</span>
               <h3 class="text-2xl font-black text-neon-cyan">24</h3>

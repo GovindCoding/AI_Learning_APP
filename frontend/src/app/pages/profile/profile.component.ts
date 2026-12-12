@@ -1,9 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
 import { LearningService } from '../../services/learning.service';
+import { InterestService } from '../../services/interest.service';
 import { GlassCardComponent } from '../../components/glass-card/glass-card.component';
 import { IconComponent } from '../../components/icon/icon.component';
+import { SearchableMultiSelectComponent } from '../../components/searchable-multi-select/searchable-multi-select.component';
 
 interface HeatmapCell {
   date: string;
@@ -15,7 +17,7 @@ interface HeatmapCell {
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, GlassCardComponent, IconComponent],
+  imports: [CommonModule, GlassCardComponent, IconComponent, SearchableMultiSelectComponent],
   template: `
     <div class="space-y-8 animate-in fade-in duration-300">
       
@@ -23,7 +25,7 @@ interface HeatmapCell {
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         <!-- User Card -->
-        <app-glass-card customClass="lg:col-span-2 flex flex-col md:flex-row items-center md:items-start space-y-6 md:space-y-0 md:space-x-8 p-8 relative overflow-hidden">
+        <app-glass-card customClass="lg:col-span-2 flex flex-col md:flex-row items-center md:items-start space-y-6 md:space-y-0 md:space-x-8 p-5 sm:p-8 relative overflow-hidden">
           <!-- Avatar Icon -->
           <div class="w-24 h-24 rounded-3xl bg-gradient-to-tr from-neon-cyan to-neon-violet flex items-center justify-center border-2 border-neon-cyan/40 shadow-neon-cyan text-3xl font-extrabold text-white flex-shrink-0 animate-pulse-glow">
             {{ userInitials }}
@@ -44,7 +46,7 @@ interface HeatmapCell {
             </div>
 
             <!-- Sub stats -->
-            <div class="grid grid-cols-3 gap-4 pt-2 border-t border-borderBg-light dark:border-borderBg-dark text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-2 border-t border-borderBg-light dark:border-borderBg-dark text-xs">
               <div>
                 <span class="text-slate-400 block font-semibold">Current Goal</span>
                 <span class="font-bold text-neon-cyan truncate block">{{ authService.user()?.learningGoal || 'Generative AI' }}</span>
@@ -62,7 +64,7 @@ interface HeatmapCell {
         </app-glass-card>
 
         <!-- Level Stats Widget -->
-        <app-glass-card customClass="flex flex-col justify-between p-8 border-l-4 border-neon-violet">
+        <app-glass-card customClass="flex flex-col justify-between p-5 sm:p-8 border-l-4 border-neon-violet">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <span class="text-[10px] uppercase font-bold tracking-widest text-neon-violet bg-neon-violet/10 px-2.5 py-1 rounded-full border border-neon-violet/20">
@@ -73,7 +75,7 @@ interface HeatmapCell {
 
             <div class="space-y-1">
               <span class="text-xs text-slate-400 font-semibold block">Total Accumulated XP</span>
-              <h2 class="text-4xl font-black bg-gradient-to-r from-neon-cyan to-neon-violet bg-clip-text text-transparent">
+              <h2 class="text-3xl sm:text-4xl font-black bg-gradient-to-r from-neon-cyan to-neon-violet bg-clip-text text-transparent">
                 {{ authService.user()?.xp || 0 }} XP
               </h2>
             </div>
@@ -188,12 +190,59 @@ interface HeatmapCell {
         </div>
       </app-glass-card>
 
+      <!-- Learning Interests Management -->
+      <app-glass-card customClass="space-y-4">
+        <div class="flex items-center justify-between border-b border-borderBg-light dark:border-borderBg-dark pb-3">
+          <div>
+            <h3 class="font-bold text-lg flex items-center gap-2">
+              <app-icon name="sparkles" className="text-neon-cyan w-5 h-5"></app-icon> AI Learning Interests
+            </h3>
+            <p class="text-xs text-slate-400">Add or remove AI topics, tools, and learning module preferences anytime.</p>
+          </div>
+          <button
+            type="button"
+            (click)="saveProfileInterests()"
+            class="px-4 py-2 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet text-white text-xs font-semibold shadow-neon-cyan"
+          >
+            Save Interests
+          </button>
+        </div>
+
+        @if (interestSaveMessage) {
+          <div class="p-2.5 rounded-xl bg-neon-emerald/10 border border-neon-emerald/30 text-xs text-neon-emerald font-semibold">
+            {{ interestSaveMessage }}
+          </div>
+        }
+
+        <app-searchable-multi-select
+          label="Selected Learning Interests"
+          [required]="true"
+          [options]="interestService.categories()"
+          [(selectedIds)]="selectedInterestIds"
+        ></app-searchable-multi-select>
+      </app-glass-card>
+
     </div>
   `
 })
-export class ProfileComponent {
+export class ProfileComponent implements OnInit {
   authService = inject(AuthService);
   learningService = inject(LearningService);
+  interestService = inject(InterestService);
+
+  selectedInterestIds: number[] = [];
+  interestSaveMessage: string = '';
+
+  async ngOnInit(): Promise<void> {
+    await this.interestService.loadActiveInterests();
+    this.selectedInterestIds = (this.authService.user()?.interests || []).map(i => i.id);
+  }
+
+  async saveProfileInterests(): Promise<void> {
+    const res = await this.interestService.updateUserInterests(this.selectedInterestIds);
+    this.interestSaveMessage = res.message;
+    setTimeout(() => { this.interestSaveMessage = ''; }, 3500);
+  }
 
   get userInitials(): string {
     const user = this.authService.user();

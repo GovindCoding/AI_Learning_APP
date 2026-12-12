@@ -1,0 +1,15 @@
+# Environment secret files (keep .example templates tracked)
+deploy/docker/.env.dev
+deploy/docker/.env.test
+deploy/docker/.env.prod
+**/.env
+!**/.env.*.example
+
+# Terraform local state and cache
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!infra/terraform/environments/*.tfvars
+!infra/terraform/environments/*.tfvars.example
+crash.log

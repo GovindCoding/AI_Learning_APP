@@ -96,38 +96,29 @@ import { IconComponent } from '../../components/icon/icon.component';
           </div>
 
           <div class="space-y-3">
-            <div class="space-y-1">
-              <label class="text-xs font-semibold text-slate-400 block">Google Gemini API Key</label>
-              <input
-                type="password"
-                [(ngModel)]="apiKeys.geminiKey"
-                name="geminiKey"
-                placeholder="AIzaSy..."
-                class="w-full bg-slate-100 dark:bg-slate-900 border border-borderBg-light dark:border-borderBg-dark rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-neon-cyan font-mono"
-              />
-            </div>
-
-            <div class="space-y-1">
-              <label class="text-xs font-semibold text-slate-400 block">OpenAI API Key</label>
-              <input
-                type="password"
-                [(ngModel)]="apiKeys.openaiKey"
-                name="openaiKey"
-                placeholder="sk-proj-..."
-                class="w-full bg-slate-100 dark:bg-slate-900 border border-borderBg-light dark:border-borderBg-dark rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-neon-cyan font-mono"
-              />
-            </div>
-
-            <div class="space-y-1">
-              <label class="text-xs font-semibold text-slate-400 block">Anthropic API Key</label>
-              <input
-                type="password"
-                [(ngModel)]="apiKeys.anthropicKey"
-                name="anthropicKey"
-                placeholder="sk-ant-..."
-                class="w-full bg-slate-100 dark:bg-slate-900 border border-borderBg-light dark:border-borderBg-dark rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-neon-cyan font-mono"
-              />
-            </div>
+            @for (field of apiKeyFields; track field.key) {
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-slate-400 block">{{ field.label }}</label>
+                <div class="relative">
+                  <input
+                    [type]="showApiKeys[field.key] ? 'text' : 'password'"
+                    [(ngModel)]="apiKeys[field.key]"
+                    [name]="field.key"
+                    [placeholder]="field.placeholder"
+                    class="w-full bg-slate-100 dark:bg-slate-900 border border-borderBg-light dark:border-borderBg-dark rounded-xl pl-4 pr-10 py-2 text-sm focus:outline-none focus:border-neon-cyan font-mono"
+                  />
+                  <button
+                    type="button"
+                    (click)="showApiKeys[field.key] = !showApiKeys[field.key]"
+                    [attr.aria-label]="showApiKeys[field.key] ? 'Hide ' + field.label : 'Show ' + field.label"
+                    [title]="showApiKeys[field.key] ? 'Hide ' + field.label : 'Show ' + field.label"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-neon-cyan transition-colors focus:outline-none"
+                  >
+                    <app-icon [name]="showApiKeys[field.key] ? 'eye-off' : 'eye'" className="w-4 h-4"></app-icon>
+                  </button>
+                </div>
+              </div>
+            }
           </div>
         </app-glass-card>
 
@@ -220,6 +211,18 @@ export class SettingsComponent implements OnInit {
     openaiKey: '',
     anthropicKey: ''
   };
+
+  showApiKeys = {
+    geminiKey: false,
+    openaiKey: false,
+    anthropicKey: false
+  };
+
+  readonly apiKeyFields: Array<{ key: 'geminiKey' | 'openaiKey' | 'anthropicKey'; label: string; placeholder: string }> = [
+    { key: 'geminiKey', label: 'Google Gemini API Key', placeholder: 'AIzaSy...' },
+    { key: 'openaiKey', label: 'OpenAI API Key', placeholder: 'sk-proj-...' },
+    { key: 'anthropicKey', label: 'Anthropic API Key', placeholder: 'sk-ant-...' }
+  ];
 
   syncMode: string = 'mock';
   saveSuccess: boolean = false;

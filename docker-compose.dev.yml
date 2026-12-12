@@ -1,0 +1,21 @@
+# Development environment overrides (isolated ports, verbose SQL logs, hot/dev frontend bundle)
+services:
+  mysql-db:
+    restart: unless-stopped
+  discovery-server:
+    restart: unless-stopped
+  gateway-service:
+    restart: unless-stopped
+  auth-service:
+    restart: unless-stopped
+  learning-service:
+    restart: unless-stopped
+  tools-news-service:
+    restart: unless-stopped
+  social-image-service:
+    restart: unless-stopped
+  frontend:
+    restart: unless-stopped
+    build:
+      args:
+        BUILD_ENV: dev

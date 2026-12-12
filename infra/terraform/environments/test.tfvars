@@ -1,0 +1,15 @@
+environment             = "test"
+aws_region              = "us-east-1"
+vpc_cidr                = "10.20.0.0/16"
+single_nat_gateway      = true
+eks_node_instance_types = ["t3.medium"]
+eks_min_size            = 2
+eks_max_size            = 4
+eks_desired_size        = 2
+enable_rds              = true
+rds_instance_class      = "db.t4g.micro"
+rds_allocated_storage   = 20
+rds_multi_az            = false
+create_shared_ecr       = false
+create_github_oidc      = false
+github_repository       = "GovindCoding/AI_Learning_APP"

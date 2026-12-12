@@ -57,7 +57,26 @@ public class RoadmapService {
                 "Beginner", 8.0, order++));
 
         // Goal-Specific Modules
-        if (goal.equalsIgnoreCase("ML Engineer") || goal.equalsIgnoreCase("AI Researcher")) {
+        if (skillLevel != null && skillLevel.toLowerCase().contains("absolute")) {
+            nodes.set(0, createNode(roadmap, "Phase 1: AI Fundamentals",
+                    "What is AI? History & evolution, AI vs Machine Learning vs Deep Learning, Generative AI, and core terminology.",
+                    "Beginner", 4.0, 1));
+            nodes.set(1, createNode(roadmap, "Phase 2: Understanding Generative AI",
+                    "What are LLMs? How ChatGPT works, tokens, context windows, parameters, training vs fine-tuning vs inference, embeddings & transformers.",
+                    "Beginner", 5.0, 2));
+            nodes.add(createNode(roadmap, "Phase 3: Prompt Engineering",
+                    "Writing effective prompts, system/user/assistant instructions, zero-shot & few-shot prompting, structured outputs, and prompt evaluation.",
+                    "Beginner", 6.0, 3));
+            nodes.add(createNode(roadmap, "Phase 4: AI Development Tools",
+                    "AI developer tools, GitHub Copilot, Ollama & local LLMs, AI APIs, Markdown documentation, and open-source AI models.",
+                    "Beginner", 6.0, 4));
+            nodes.add(createNode(roadmap, "Phase 5: LLM Application Development",
+                    "LLM app architecture, API integration, embeddings & vector databases, RAG introduction, basic RAG app, and LangChain foundations.",
+                    "Intermediate", 10.0, 5));
+            nodes.add(createNode(roadmap, "Phase 6: AI Agents",
+                    "What are AI agents? Agent architecture, tools & function calling, memory & planning, workflows, multi-agent systems, and building your first agent.",
+                    "Advanced", 12.0, 6));
+        } else if (goal.equalsIgnoreCase("ML Engineer") || goal.equalsIgnoreCase("AI Researcher")) {
             nodes.add(createNode(roadmap, "Classical Machine Learning Algorithms",
                     "Deep dive into regression, decision trees, random forests, SVMs, and clustering methods using Scikit-Learn.",
                     "Intermediate", 12.0, order++));
